@@ -1,0 +1,5 @@
+# AI security verification
+
+Implemented verified caller authorization, explicit external-processing consent, bounded multipart decoding and metadata stripping, independent provider validation, process-local budget and retry controls, and a private AI receipt boundary. Existing evidence Storage policies and trusted routing restrictions were preserved. The candidate endpoint exposes only reviewed public IDs and a coarse proximity band. Credential and live provider, multi-instance budget, visual evidence access and account/provider privacy integration remain pending. See the [open integration checks](../supabase/FINAL_INTEGRATION_CHECKLIST.md).
+
+The linked database migration history is synchronized and all four Storage buckets remain private. The dependency audit reported zero known vulnerabilities. Source, build and runtime logs were checked for credential exposure. The frontend pattern scan had one match inside a base64-embedded image and no configured server credential was present. The workspace has environment ignore rules, while the checkout lacks Git metadata to verify tracking state.

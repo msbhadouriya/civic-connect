@@ -1,0 +1,5 @@
+# AI privacy
+
+Only explicit opt-in requests can send content after the owner approves the configured provider account and data handling. Sharp removes metadata, while faces, plates, text and private surroundings may remain visible in the pixels. Use non-sensitive images for evaluation and document a review or image preparation workflow before release. Citizen description, raw prompts, images and provider responses are excluded from persistence and request logs.
+
+Google's terms describe different treatment for unpaid and paid services. Unpaid submissions and generated responses may be used to improve products and reviewed. Keep sensitive, confidential and personal material out of the unpaid service. Paid terms generally exclude that use and describe limited logging for safety and security. Confirm the account tier, regional and age restrictions, retention terms and applicable privacy controls before enabling Civic Connect for Citizens. See [Gemini API terms](https://ai.google.dev/gemini-api/terms).

@@ -1,0 +1,3 @@
+# Frontend integration contract
+
+The current UI continues its mock workflow. A later approved integration should read AI status with the verified session, explain external processing, allow the Citizen to opt in, submit one validated photo, and handle a manual path for disabled, timeout, quota, image-quality or provider errors. Present results as editable suggestions and request explicit category confirmation. After an authorized complaint exists, use the bounded duplicate assessment and existing jurisdiction and routing reads. Preserve reporting and evidence submission as separate authorized actions.
