@@ -1,6 +1,6 @@
-# Admin Design Preview
+# Admin Preview
 
-Open [Admin Design Preview](http://127.0.0.1:5173/#/admin-preview) with the existing Vite development server.
+Open [Admin Preview](http://127.0.0.1:5173/#/admin-preview) with the Vite development server. Overview and All Complaints read live data through an admin-only Supabase function. An existing active administrator account is required. The remaining design routes use sample data.
 
 The navy sidebar groups the workspace, operations and management sections. Collapse it on desktop or open the navigation drawer on tablet and mobile. Search the sample complaints, open a detail, and enlarge synthetic evidence. The notification inbox supports temporary read state. Analytics can export a file explicitly named as sample data.
 

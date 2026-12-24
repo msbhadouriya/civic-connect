@@ -15,6 +15,7 @@ import { AuthProvider, useAuth, safeAuthError } from "./auth/AuthProvider";
 import reportIssuesIntro from "./assets/report-issues-intro.png";
 
 const AdminPreview = import.meta.env.DEV ? lazy(() => import("./admin/AdminPreview")) : null;
+const LiveAdminPreview = import.meta.env.DEV ? lazy(() => import("./admin/LiveAdminPreview")) : null;
 
 export default function App() {
   const [hash, setHash] = useState(location.hash);
@@ -24,6 +25,11 @@ export default function App() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  if (LiveAdminPreview && /^#\/admin-preview(?:\/complaints)?\/?$/.test(hash)) {
+    return <AuthProvider><Suspense fallback={<main role="status">Loading admin workspace…</main>}>
+      <LiveAdminPreview register={hash.includes("/complaints")} />
+    </Suspense></AuthProvider>;
+  }
   if (AdminPreview && /^#\/admin-preview(?:\/|$)/.test(hash)) {
     return <Suspense fallback={<main role="status">Loading design preview…</main>}>
       <AdminPreview path={hash.slice(15) || "/"} />
@@ -44,11 +50,13 @@ function AppRoutes() {
   const [identityError,setIdentityError]=useState("");
   const [identityRetry,setIdentityRetry]=useState(0);
   const citizen=route==="/citizen" || route.startsWith("/citizen/");
+  const admin=profile?.role==="admin" && profile.account_status==="active";
+  const citizenEligible=profile?.role==="citizen" && profile.account_status==="active";
   const auth=["/sign-in","/sign-up","/forgot-password","/reset-password"].includes(route);
   const mode=(auth ? route.slice(1) : "sign-in") as AuthMode;
 
   useEffect(()=>{
-    if(!citizen||!owner||recovery)return;
+    if(!citizen||!owner||recovery||!citizenEligible)return;
     const controller=new AbortController();
     setVerified(undefined);setIdentityError("");
     void api<{user:{id:string;role:string;accountStatus:string}}>("/auth/me",{signal:controller.signal}).then(({user})=>{
@@ -57,7 +65,7 @@ function AppRoutes() {
       else setIdentityError("This account is ineligible for Citizen services.");
     },error=>{if(!controller.signal.aborted)setIdentityError(errorMessage(error));});
     return ()=>controller.abort();
-  },[citizen,owner,recovery,identityRetry]);
+  },[citizen,owner,recovery,citizenEligible,identityRetry]);
 
   useEffect(()=>{
     const sync=()=>setRoute(location.hash.slice(1));
@@ -68,12 +76,17 @@ function AppRoutes() {
   useEffect(()=>{
     if(loading)return;
     if(recovery && route!=="/reset-password"){location.replace("#/reset-password");return;}
+    if(import.meta.env.DEV && owner && admin && !recovery && (citizen || (auth && route!=="/reset-password"))){
+      location.replace("#/admin-preview");
+      return;
+    }
     if(citizen && !owner){
       destination.current=/^\/citizen(?:\/(?:report|complaints(?:\/[A-Za-z0-9-]+)?|explore|map|notifications|profile))?$/.test(route)?route:"/citizen";
       location.replace("#/sign-in");
       return;
     }
     if(auth && owner && !recovery && route!=="/reset-password"){
+      if(profileLoading)return;
       location.replace("#"+destination.current);
       return;
     }
@@ -86,7 +99,7 @@ function AppRoutes() {
       destination.current="/citizen";
       window.scrollTo({top:0,behavior:"instant"});
     }
-  },[auth,citizen,route,owner,recovery,loading]);
+  },[admin,auth,citizen,route,owner,recovery,loading,profileLoading]);
 
   function enter(target="/citizen", form:AuthMode="sign-in") {
     returnHash.current=location.hash;
@@ -101,6 +114,11 @@ function AppRoutes() {
 
   if(citizen){
     if(loading||!owner||(profileLoading&&!profile)||recovery) return <main className="cp-main" role="status">Checking your session…</main>;
+    if(admin) return <main className="cp-main cp-stack">
+      <h1>Administrator account</h1>
+      {import.meta.env.DEV && <a className="cp-button" href="#/admin-preview">Open Admin Preview</a>}
+      <button className="cp-secondary" onClick={()=>void leave()}>Log Out</button>
+    </main>;
     if(!profile||profile.account_status!=="active") return <main className="cp-main cp-stack">
       <h1>{profile?"Account unavailable":"Profile unavailable"}</h1>
       <p role="status">{status || (profile?"This account is currently inactive.":"Your profile could not be loaded.")}</p>

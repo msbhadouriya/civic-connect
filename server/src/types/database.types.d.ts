@@ -724,6 +724,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      civic_admin_complaint_preview: {
+        Args: {
+          overview: boolean
+          page_offset: number
+          search_query: string
+          status_filter: string | null
+        }
+        Returns: Json
+      }
       calculate_distance_meters: {
         Args: {
           p_first_latitude: number

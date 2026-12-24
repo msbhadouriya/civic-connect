@@ -16,20 +16,12 @@ export default function LoginDialog({ dialogRef, mode, onDismiss }: {
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const [verification,setVerification]=useState("");
   const [submitted,setSubmitted]=useState(false);
-  const [resendAt,setResendAt]=useState(0);
-  const [clock,setClock]=useState(Date.now);
   const locked=useRef(false);
   const signup=mode==="sign-up";
   const reset=mode==="reset-password";
   const forgot=mode==="forgot-password";
 
-  useEffect(()=>{
-    if(!resendAt)return;
-    const interval=window.setInterval(()=>setClock(Date.now()),1000);
-    return ()=>window.clearInterval(interval);
-  },[resendAt]);
   useEffect(()=>{dialogRef.current?.querySelector<HTMLInputElement>("form input")?.focus();},[mode,dialogRef]);
 
   async function run(action:()=>Promise<void>){
@@ -40,7 +32,6 @@ export default function LoginDialog({ dialogRef, mode, onDismiss }: {
     finally{locked.current=false;setBusy(false);}
   }
 
-  function startCooldown(){const now=Date.now();setClock(now);setResendAt(now+60000);}
 
   function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -73,27 +64,19 @@ export default function LoginDialog({ dialogRef, mode, onDismiss }: {
         const name=String(form.get("name")??"").trim();
         const phone=String(form.get("mobile")??"").trim();
         if(!name || !/^[+0-9(). -]{7,20}$/.test(phone) || phone.replace(/\D/g,"").length<7){setError("Enter your full name and a valid mobile number.");return;}
-        const {data,error}=await auth.signUp({email,password,options:{emailRedirectTo:callbackUrl("email"),data:{full_name:name,phone}}});
-        if(error && !["email_exists","user_already_exists"].includes(error.code??"")) throw error;
-        if(data.session){
-          await logout();
-          setError("Email verification is currently unavailable. Please try again later.");
-          return;
+        const {data,error}=await auth.signUp({email,password,options:{data:{full_name:name,phone}}});
+        if(error)throw error;
+        if(!data.session){
+          setError("The sign-in service did not start a session. Contact support if this continues.");
         }
-        setVerification(email);startCooldown();
         return;
       }
-      const {data,error}=await auth.signInWithPassword({email,password});
-      if(error){
-        if(error.code==="email_not_confirmed"){setVerification(email);startCooldown();return;}
-        throw error;
-      }
-      if(!data.user?.email_confirmed_at){await logout();setVerification(email);startCooldown();}
+      const {error}=await auth.signInWithPassword({email,password});
+      if(error)throw error;
     });
   }
 
-  const title=verification?"Verify your email":signup?"Create Account":reset?"Set New Password":forgot?"Reset Password":"Sign In";
-  const seconds=Math.max(0,Math.ceil((resendAt-clock)/1000));
+  const title=signup?"Create Account":reset?"Set New Password":forgot?"Reset Password":"Sign In";
   const linkError=!submitted?callbackError:"";
   return <dialog ref={dialogRef} className="citizen-login" aria-labelledby="login-title" onClose={onDismiss}>
     <div className="citizen-login-layout">
@@ -105,16 +88,7 @@ export default function LoginDialog({ dialogRef, mode, onDismiss }: {
       </div>
       <div className="citizen-login-card">
         <h2 id="login-title">{title}</h2>
-        {verification?<div className="citizen-login-actions">
-          <p role="status">If this address needs confirmation, check your inbox and open the verification link in this browser.</p>
-          <button type="button" className="citizen-login-submit" disabled={busy||seconds>0} onClick={()=>void run(async()=>{
-            startCooldown();setMessage("");
-            const {error}=await getSupabaseClient().auth.resend({type:"signup",email:verification,options:{emailRedirectTo:callbackUrl("email")}});
-            if(error)throw error;
-            setMessage("If a verification link is available, check your inbox.");
-          })}>{seconds>0?`Resend in ${seconds}s`:"Resend Verification"}</button>
-          <a href="#/sign-in" onClick={()=>{setVerification("");setError("");setMessage("");}}>Back to Sign In</a>
-        </div>:reset&&(!recovery||message)?<div className="citizen-login-actions">
+        {reset&&(!recovery||message)?<div className="citizen-login-actions">
           {!message&&!linkError&&<p role="alert">Request a fresh password reset link to continue.</p>}
           <a href={message?"#/sign-in":"#/forgot-password"}>{message?"Return to Sign In":"Request a New Link"}</a>
         </div>:<form onSubmit={submit}>

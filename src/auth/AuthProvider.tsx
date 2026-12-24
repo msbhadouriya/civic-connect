@@ -23,7 +23,7 @@ export function safeAuthError(error: unknown) {
   if (code === "email_not_confirmed") return "Please verify your email before signing in.";
   if (code === "invalid_credentials") return "Email or password is incorrect.";
   if (code === "weak_password") return "Choose a stronger password.";
-  if (code === "user_already_exists" || code === "email_exists") return "If this address can register, check your email. You can also sign in or request a reset.";
+  if (code === "user_already_exists" || code === "email_exists") return "Use Sign In or request a password reset if you already have an account.";
   if (status === 429 || code === "over_email_send_rate_limit") return "Too many requests. Wait before trying again.";
   if (code === "provider_disabled" || code === "validation_failed") return "This sign-in method is currently unavailable.";
   if (status === 0 || error instanceof TypeError) return "Couldn’t reach the sign-in service. Check your connection and try again.";

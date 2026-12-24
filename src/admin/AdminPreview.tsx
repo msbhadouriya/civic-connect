@@ -30,17 +30,18 @@ const preferenceKey = "civic-connect.admin-preview.sidebar";
 function readPreference() {
   try { return localStorage.getItem(preferenceKey) === "compact"; } catch { return false; }
 }
-function AdminSidebar({ current, onNavigate }: { current: string; onNavigate?: () => void }) {
+function AdminSidebar({ current, onNavigate, live }: { current: string; onNavigate?: () => void; live?: boolean }) {
+  const navigation = live ? [{ ...groups[0], items: groups[0].items.slice(0, 2) }] : groups;
   return <>
     <a className="ad-brand" href={previewLink()} onClick={onNavigate} aria-label="Civic Connect Admin Overview">
       <img src={emblem} alt="" /><span><strong>Civic Connect</strong><small>Admin Workspace</small></span>
     </a>
-    <nav className="ad-nav" aria-label="Admin workspace">{groups.map(group => <div key={group.heading} className="ad-navgroup">
+    <nav className="ad-nav" aria-label="Admin workspace">{navigation.map(group => <div key={group.heading} className="ad-navgroup">
       <p>{group.heading}</p>{group.items.map(([route, label, Icon]) => <a key={route} href={previewLink(route)}
         title={label} aria-label={label} aria-current={route === current ? "page" : undefined} onClick={onNavigate}>
         <Icon size={18} aria-hidden="true" /><span>{label}</span>
       </a>)}</div>)}</nav>
-    <div className="ad-sidefoot"><span className="ad-avatar" aria-hidden="true">DP</span><span><strong>Design preview</strong>
+    <div className="ad-sidefoot"><span className="ad-avatar" aria-hidden="true">{live ? "CC" : "DP"}</span><span><strong>{live ? "Admin workspace" : "Design preview"}</strong>
       <a href="#/home" onClick={onNavigate}>Exit preview</a></span></div>
   </>;
 }
@@ -92,8 +93,8 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   render() { return this.state.failed ? <ErrorState retry={() => location.reload()} /> : this.props.children; }
 }
 
-function AdminLayout({ path, active, title, detail, unread, collapsed, onCompact, children }: {
-  path: string; active: string; title: string; detail?: string; unread: number;
+export function AdminLayout({ path, active, title, detail, unread = 0, collapsed, onCompact, children, live, actions }: {
+  path: string; active: string; title: string; detail?: string; unread?: number; live?: boolean; actions?: ReactNode;
   collapsed: boolean; onCompact: (value: boolean) => void; children: ReactNode;
 }) {
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 900px)").matches);
@@ -108,15 +109,20 @@ function AdminLayout({ path, active, title, detail, unread, collapsed, onCompact
   useEffect(() => { main.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [path]);
   return <div className="ad-shell" data-compact={collapsed}>
     <a className="ad-skip" href="#admin-content" onClick={event => { event.preventDefault(); main.current?.focus(); }}>Skip to Admin content</a>
-    {!mobile && <aside className="ad-sidebar"><AdminSidebar current={active} /></aside>}
+    {!mobile && <aside className="ad-sidebar"><AdminSidebar current={active} live={live} /></aside>}
     {mobile && drawer && <Modal title="Workspace navigation" drawer onClose={() => setDrawer(false)}>
-      <AdminSidebar current={active} onNavigate={() => setDrawer(false)} />
+      <AdminSidebar current={active} live={live} onNavigate={() => setDrawer(false)} />
     </Modal>}
     <div className="ad-workspace">
-      <AdminHeader current={title} detail={detail} unread={unread} collapsed={mobile ? !drawer : collapsed}
-        onToggle={() => mobile ? setDrawer(!drawer) : onCompact(!collapsed)} />
+      {live ? <header className="ad-top">
+        <button className="ad-iconbutton" aria-label="Toggle sidebar" aria-expanded={mobile ? drawer : !collapsed}
+          onClick={() => mobile ? setDrawer(!drawer) : onCompact(!collapsed)}><Menu size={20} /></button>
+        <AdminBreadcrumbs title={title} />
+        <div className="ad-topactions">{actions}</div>
+      </header> : <AdminHeader current={title} detail={detail} unread={unread} collapsed={mobile ? !drawer : collapsed}
+        onToggle={() => mobile ? setDrawer(!drawer) : onCompact(!collapsed)} />}
       <main id="admin-content" className="ad-main" ref={main} tabIndex={-1}>
-        <div className="ad-previewnote"><FileCheck2 size={16} aria-hidden="true" /><strong>Admin Design Preview</strong><span>Synthetic data only</span></div>
+        {!live && <div className="ad-previewnote"><FileCheck2 size={16} aria-hidden="true" /><strong>Admin Design Preview</strong><span>Synthetic data only</span></div>}
         {children}
       </main>
     </div>
