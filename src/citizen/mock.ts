@@ -13,6 +13,7 @@ export const jurisdiction = "Bhopal Municipal Corporation (demo)";
 export type Profile = { name: string; email: string; mobile: string; address: string; location: string; notifications: boolean };
 export type Update = { status: Status; at: string; description: string };
 export type Complaint = {
+  verification?: string;
   id: string; reference?: string; public?: boolean; title: string; category: string; status: Status; description: string;
   photo: string; location: string; coordinates?: Coordinates; created: string;
   department: string; priority: "Low" | "Medium" | "High" | "Unavailable"; owner?: string;

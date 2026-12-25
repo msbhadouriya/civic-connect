@@ -40,6 +40,7 @@ const schema = z.object({
   EVIDENCE_UPLOAD_RATE_LIMIT_MAX_REQUESTS: integer(1, 100000).prefault("10"),
   SHUTDOWN_TIMEOUT_MS: integer(100, 120000).prefault("10000"),
   AI_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  AI_LOCAL_AUTOMATIC_ANALYSIS: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   AI_DATA_HANDLING_APPROVED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   AI_LIVE_TEST_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   GEMINI_API_KEY: z.string().trim().default(""),

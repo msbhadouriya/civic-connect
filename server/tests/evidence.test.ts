@@ -52,9 +52,10 @@ function fixture() {
   return { deps, written: () => writes, state: () => state };
 }
 
-function harness(dependencies?: EvidenceDependencies, status = "active", visible = true, caseStatus = "submitted") {
+function harness(dependencies?: EvidenceDependencies, status = "active", visible = true, caseStatus = "submitted", role = "citizen") {
   const transport: typeof fetch = async url => {
     const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/rpc/civic_admin_media_owner")) return Response.json(visible ? actor : null);
     if (parsed.pathname.endsWith("/complaints")) return Response.json(visible ? [{ id: complaint, status: caseStatus }] : []);
     assert.equal(parsed.searchParams.get("complaint_id"), "eq." + complaint);
     assert.doesNotMatch(parsed.searchParams.get("select") ?? "", /storage_path|uploaded_by|original_hash/);
@@ -62,10 +63,22 @@ function harness(dependencies?: EvidenceDependencies, status = "active", visible
   };
   return request(createApp(config, { evidence: dependencies, auth: {
     verify: async () => ({ id: actor, email: "fixture@example.invalid", email_confirmed_at: "2026-12-06T00:00:00Z" }),
-    getProfile: async () => ({ id: actor, role: "citizen", account_status: status }),
+    getProfile: async () => ({ id: actor, role, account_status: status }),
     createClient: supplied => createSupabaseClient(config, async () => supplied, transport),
   } }));
 }
+test("admin evidence requires an active admin and a matching complaint photo", async () => {
+  const { deps } = fixture();
+  await upload(harness(deps)).expect(201);
+  const path = "/api/v1/admin/complaints/" + complaint + "/evidence/" + media + "/download";
+  for (const [role,status,visible,code] of [
+    ["citizen","active",true,403], ["admin","disabled",true,403],
+    ["admin","active",false,404], ["admin","active",true,200],
+  ] as const) {
+    const result = await harness(deps,status,visible,"submitted",role).get(path).set("Authorization","Bearer "+jwt).expect(code);
+    if (code === 200) assert.equal(result.headers["content-type"],"image/webp");
+  }
+});
 function upload(http: ReturnType<typeof harness>, bytes = photo, mime = "image/png") {
   return http.post(endpoint).set("Authorization", "Bearer " + jwt).set("Idempotency-Key", key)
     .attach("file", bytes, { filename: "untrusted.filename", contentType: mime });

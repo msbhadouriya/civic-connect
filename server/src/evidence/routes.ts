@@ -4,7 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import type { Logger } from "pino";
 import { authenticate } from "../auth/authenticate.ts";
 import type { AuthDependencies } from "../auth/authenticate.ts";
-import { authenticatedContext, requireCitizenMutation, requireCitizenRead } from "../auth/policies.ts";
+import { authenticatedContext, requireAdmin, requireCitizenMutation, requireCitizenRead } from "../auth/policies.ts";
 import { uuid } from "../auth/token.ts";
 import type { Config } from "../config/env.ts";
 import { ApiError, sendError } from "../middleware/errors.ts";
@@ -86,17 +86,25 @@ export function evidenceRoutes(config: Config, logger: Logger,
     if (!res.destroyed) res.json({ success: true, data, requestId: res.locals.requestId });
   });
 
-  router.get(base + "/:mediaId/download", noStore, guard, requireCitizenRead, async (req, res) => {
+  const download = (admin: boolean): RequestHandler => async (req, res) => {
     const complaint = id(req.params.id);
     const media = id(req.params.mediaId);
     const { client, user } = authenticatedContext(req);
-    await readEvidence(client, complaint, media, config.REQUEST_TIMEOUT_MS);
+    let actor = user.id;
+    if (admin) {
+      const { data, error } = await client.rpc("civic_admin_media_owner", { case_id: complaint, media })
+        .abortSignal(AbortSignal.timeout(config.REQUEST_TIMEOUT_MS));
+      if (error || !data) throw new ApiError(404, "EVIDENCE_NOT_FOUND", "Evidence not found.");
+      actor = data;
+    } else {
+      await readEvidence(client, complaint, media, config.REQUEST_TIMEOUT_MS);
+    }
     if (res.destroyed) return;
     const controller = new AbortController();
     const onClose = () => controller.abort();
     res.once("close", onClose);
     try {
-      const bytes = await downloadEvidence(requireStorage(dependencies), { actor: user.id, complaint }, media,
+      const bytes = await downloadEvidence(requireStorage(dependencies), { actor, complaint }, media,
         config.REQUEST_TIMEOUT_MS, controller.signal);
       if (res.destroyed) return;
       res.setHeader("Cache-Control", "private, no-store");
@@ -105,6 +113,8 @@ export function evidenceRoutes(config: Config, logger: Logger,
     } finally {
       res.off("close", onClose);
     }
-  });
+  };
+  router.get(base + "/:mediaId/download", noStore, guard, requireCitizenRead, download(false));
+  router.get("/admin" + base + "/:mediaId/download", noStore, guard, requireAdmin, download(true));
   return router;
 }

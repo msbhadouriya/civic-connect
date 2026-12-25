@@ -724,6 +724,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      civic_admin_media_owner: { Args: { case_id: string; media: string }; Returns: string | null }
+      civic_admin_review: {
+        Args: { reference: string; operation?: string; expected?: string; detail?: string }
+        Returns: Json
+      }
+      civic_review_state: { Args: { case_id: string }; Returns: Json }
       civic_admin_complaint_preview: {
         Args: {
           overview: boolean
@@ -795,6 +801,19 @@ export type Database = {
           status: Database["public"]["Enums"]["complaint_status"]
           title: string
         }[]
+      }
+      civic_create_reviewed_complaint: {
+        Args: Database["public"]["Functions"]["civic_create_complaint"]["Args"] & {
+          p_priority?: Database["public"]["Enums"]["complaint_priority"]
+          p_duplicate_acknowledged?: boolean
+        }
+        Returns: (Database["public"]["Functions"]["civic_create_complaint"]["Returns"][number] & {
+          potential_duplicate: boolean
+        })[]
+      }
+      civic_report_duplicate_candidates: {
+        Args: { p_category_id: string; p_latitude: number; p_longitude: number; p_description: string }
+        Returns: { id: string; reference: string; summary: string; status: Database["public"]["Enums"]["complaint_status"] }[]
       }
       civic_department_directory: {
         Args: {

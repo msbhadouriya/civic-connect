@@ -8,8 +8,8 @@ import "./LoginDialog.css";
 
 export type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 
-export default function LoginDialog({ dialogRef, mode, onDismiss }: {
-  dialogRef: RefObject<HTMLDialogElement | null>; mode: AuthMode; onDismiss: () => void;
+export default function LoginDialog({ dialogRef, mode, onDismiss, required = false }: {
+  dialogRef: RefObject<HTMLDialogElement | null>; mode: AuthMode; onDismiss: () => void; required?: boolean;
 }) {
   const { recovery, callbackError, updatePassword, logout }=useAuth();
   const [visible,setVisible]=useState(false);
@@ -78,13 +78,14 @@ export default function LoginDialog({ dialogRef, mode, onDismiss }: {
 
   const title=signup?"Create Account":reset?"Set New Password":forgot?"Reset Password":"Sign In";
   const linkError=!submitted?callbackError:"";
-  return <dialog ref={dialogRef} className="citizen-login" aria-labelledby="login-title" onClose={onDismiss}>
+  return <dialog ref={dialogRef} className="citizen-login" aria-labelledby="login-title" onClose={onDismiss}
+    onCancel={event=>{if(required)event.preventDefault();}}>
     <div className="citizen-login-layout">
-      <button type="button" className="citizen-login-close" aria-label="Close sign-in" onClick={()=>dialogRef.current?.close()}><X size={20}/></button>
+      {!required&&<button type="button" className="citizen-login-close" aria-label="Close sign-in" onClick={()=>dialogRef.current?.close()}><X size={20}/></button>}
       <div className="citizen-login-intro">
         <div className="citizen-login-brand"><img src={emblem} alt=""/>Civic Connect</div>
         <p>Report Issues in <em>Seconds.</em><br/>Watch Your City <em>Respond.</em></p>
-        <span>An AI-powered journey from citizen reporting to verified resolution in five simple steps.</span>
+        <span>Report a local issue, track its progress and review updates from your dashboard.</span>
       </div>
       <div className="citizen-login-card">
         <h2 id="login-title">{title}</h2>
@@ -103,7 +104,7 @@ export default function LoginDialog({ dialogRef, mode, onDismiss }: {
             </div>
           </>}
           {(signup||reset)&&<><p className="citizen-login-demo">{passwordHint}</p><label htmlFor="login-confirm">Confirm password</label><input id="login-confirm" name="confirm" type={visible?"text":"password"} autoComplete="new-password" required/></>}
-          {signup&&<label className="citizen-login-agreement"><input type="checkbox" required/> I agree to the terms and privacy notice. Demo complaints remain in this browser.</label>}
+          {signup&&<label className="citizen-login-agreement"><input type="checkbox" required/> I agree to the terms and privacy notice.</label>}
           {!signup&&!forgot&&!reset&&<p className="citizen-login-options"><a href="#/forgot-password">Forgot password?</a></p>}
           <button className="citizen-login-submit" type="submit" disabled={busy}>{busy?"Please wait…":signup?"Create Account":reset?"Update Password":forgot?"Send Reset Link":"Continue"} <ArrowRight size={18} aria-hidden="true"/></button>
           {!signup&&!forgot&&!reset&&<button className="citizen-login-google" type="button" disabled={busy} onClick={()=>void run(async()=>{

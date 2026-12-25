@@ -1,11 +1,12 @@
 import { api } from "./api";
+import { getSupabaseClient } from "../lib/supabase";
 import type { Complaint, Coordinates, Notice, Status } from "./mock";
 
 export type Category = { id: string; name: string };
 type CaseStatus = "submitted" | "pending" | "in_progress" | "resolved" | "reopened" | "rejected";
-type Summary = { id: string; complaint_number: string; title: string; category_id: string; status: CaseStatus; reported_at: string };
-type Detail = Summary & { description: string; latitude: number | null; longitude: number | null;
-  location_address: string | null; category: Category | null };
+type Summary = { id: string; complaint_number: string; title: string; category_id: string; status: CaseStatus; reported_at: string;
+  latitude: number | null; longitude: number | null; location_address: string | null };
+type Detail = Summary & { description: string; category: Category | null };
 type Timeline = { id: string; status: CaseStatus; previousStatus: CaseStatus | null; createdAt: string };
 export const labels: Record<CaseStatus, Status> = {
   submitted: "Submitted", pending: "Pending", in_progress: "In Progress", resolved: "Resolved", reopened: "Reopened", rejected: "Rejected",
@@ -20,7 +21,8 @@ export async function ownedReports(owner: string, signal: AbortSignal): Promise<
     const result = await api<{ items: Summary[]; pagination: { hasMore: boolean } }>("/complaints?limit=50&page=" + page, { signal });
     reports.push(...result.items.map((row): Complaint => ({ id: row.id, reference: row.complaint_number, title: row.title,
       category: categories.get(row.category_id) ?? "Category unavailable", status: labels[row.status], description: "",
-      photo: "", location: "See complaint details", created: row.reported_at, department: "", priority: "Unavailable", owner, history: [] })));
+      coordinates: row.latitude != null && row.longitude != null ? [row.latitude,row.longitude] : undefined,
+      photo: "", location: row.location_address || "See complaint details", created: row.reported_at, department: "", priority: "Unavailable", owner, history: [] })));
     if (!result.pagination.hasMore) break;
   }
   return reports;
@@ -48,16 +50,19 @@ export async function notifications(owner: string, signal: AbortSignal): Promise
 export async function readReport(id: string, owner: string, signal: AbortSignal): Promise<Complaint> {
   const path = casePath(id);
   const row = await api<Detail>(path, { signal });
-  const [timeline, tracking] = await Promise.allSettled([
+  const [timeline, tracking, review] = await Promise.allSettled([
     api<{ items: Timeline[] }>(path + "/status-history?limit=100", { signal }),
     api<{ department: { name: string } | null; routingState: string }>(path + "/tracking", { signal }),
+    getSupabaseClient().rpc("civic_review_state", { case_id: id }).abortSignal(signal),
   ]);
+  const state = review.status === "fulfilled" ? review.value.data as { verification:string; department:string|null; duplicate:boolean } | null : null;
   return {
     id, reference: row.complaint_number, title: row.title, owner, description: row.description, photo: "",
     category: row.category?.name ?? "Category unavailable", status: labels[row.status], priority: "Unavailable",
     coordinates: row.latitude != null && row.longitude != null ? [row.latitude, row.longitude] : undefined,
     location: row.location_address ?? "No address recorded", created: row.reported_at,
-    department: tracking.status === "fulfilled" ? (tracking.value.department?.name ?? "Pending review") : "Routing temporarily unavailable",
+    verification: state?.duplicate ? "Duplicate" : state?.verification,
+    department: state?.department ?? (tracking.status === "fulfilled" ? (tracking.value.department?.name ?? "Pending review") : "Routing temporarily unavailable"),
     history: timeline.status === "fulfilled" ? timeline.value.items.map(item => ({
       status: labels[item.status], at: item.createdAt, description: item.previousStatus ? "Status updated" : "Complaint submitted",
     })) : [],

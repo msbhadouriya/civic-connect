@@ -6,8 +6,9 @@ import { complaintUrl, formatDate } from "./mock";
 import { api, errorMessage } from "./api";
 import { casePath } from "./live";
 import { evidenceOperation } from "./submission";
+import EvidencePhoto from "./EvidencePhoto";
 import type { Complaint, Notice, Profile } from "./mock";
-import { PageHeading, ReportCard, ReportFilters, ReportList, StatusBadge, useReportFilters } from "./ui";
+import { PageHeading, ReportCard, ReportList, StatusBadge } from "./ui";
 
 export function Overview({ profile,reports,nearby,notices }:{profile:Profile;reports:Complaint[];nearby?:Complaint;notices:Notice[]}) {
   return <>
@@ -25,16 +26,6 @@ export function Overview({ profile,reports,nearby,notices }:{profile:Profile;rep
         <section className="cp-card cp-stack"><h2>Recent activity</h2>{notices.length?notices.slice(0,3).map(n=><div key={n.id}><a className="cp-text-link" href={complaintUrl(n.complaintId)}>{n.detail}</a><p className="cp-meta">{formatDate(n.created)}</p></div>):<p>No recent activity.</p>}</section>
       </div>
     </div>
-  </>;
-}
-
-export function Complaints({ reports, explore=false }: {reports:Complaint[];explore?:boolean}) {
-  const filters=useReportFilters(reports);
-  return <>
-    <PageHeading title={explore?"Explore issues":"My complaints"} description={explore?"Browse reviewed public issues near Bhopal.":"Search your reports and follow each complaint’s progress."} action={<a className="cp-button" href="#/citizen/report">Report an Issue</a>}/>
-    <ReportFilters filters={filters}/>
-    <p className="cp-meta" aria-live="polite">{filters.filtered.length} {filters.filtered.length===1?"complaint":"complaints"}</p>
-    <ReportList reports={filters.filtered}/>
   </>;
 }
 
@@ -79,15 +70,18 @@ export function Details({ report, onChange }: {report:Complaint;onChange:()=>voi
       <section className="cp-card cp-stack">
         <div className="cp-row cp-between"><h2>Complaint details</h2><StatusBadge status={report.status}/></div>
         <p>{report.description}</p>
+        {report.verification && <p>Verification: {report.verification}</p>}
         <dl className="cp-facts">{Object.entries({Category:report.category,Location:report.location,"Reported on":formatDate(report.created),Department:report.department}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
         {checks.map(item=><p key={item} className="cp-note">{item}</p>)}
         <h3>Private evidence</h3>
         {!files?<p>Evidence is loading or unavailable. <button className="cp-secondary" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>:
-          files.length?files.map(item=><button key={item.id} disabled={busy} className="cp-secondary" onClick={()=>void action(async()=>{
+          files.length?files.map(item=><div key={item.id} className="cp-stack">
+            <EvidencePhoto complaintId={report.id} mediaId={item.id} alt={item.evidence_type.replace(/_/g," ") + " for " + report.title}/>
+            <button disabled={busy} className="cp-secondary" onClick={()=>void action(async()=>{
             const blob=await api<Blob>(path+"/evidence/"+encodeURIComponent(item.id)+"/download",{download:true});
             const url=URL.createObjectURL(blob), link=document.createElement("a");
             link.href=url;link.download="civic-evidence.webp";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-          })}>Download {item.evidence_type.replace(/_/g," ")}</button>):<p>No evidence recorded yet.</p>}
+          })}>Download {item.evidence_type.replace(/_/g," ")}</button></div>):<p>No evidence recorded yet.</p>}
         {files&&!files.some(item=>item.evidence_type==="initial_report")&&report.status==="Submitted"&&<>
           <label>Attach missing report photo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{
             setFile(event.target.files?.[0]);uploadKey.current=undefined;

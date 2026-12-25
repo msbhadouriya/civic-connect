@@ -32,17 +32,18 @@ function readPreference() {
 }
 function AdminSidebar({ current, onNavigate, live }: { current: string; onNavigate?: () => void; live?: boolean }) {
   const navigation = live ? [{ ...groups[0], items: groups[0].items.slice(0, 2) }] : groups;
+  const link = live ? (path = "/") => "#/admin" + (path === "/" ? "" : path) : previewLink;
   return <>
-    <a className="ad-brand" href={previewLink()} onClick={onNavigate} aria-label="Civic Connect Admin Overview">
+    <a className="ad-brand" href={link()} onClick={onNavigate} aria-label="Civic Connect Admin Overview">
       <img src={emblem} alt="" /><span><strong>Civic Connect</strong><small>Admin Workspace</small></span>
     </a>
     <nav className="ad-nav" aria-label="Admin workspace">{navigation.map(group => <div key={group.heading} className="ad-navgroup">
-      <p>{group.heading}</p>{group.items.map(([route, label, Icon]) => <a key={route} href={previewLink(route)}
+      <p>{group.heading}</p>{group.items.map(([route, label, Icon]) => <a key={route} href={link(route)}
         title={label} aria-label={label} aria-current={route === current ? "page" : undefined} onClick={onNavigate}>
         <Icon size={18} aria-hidden="true" /><span>{label}</span>
       </a>)}</div>)}</nav>
     <div className="ad-sidefoot"><span className="ad-avatar" aria-hidden="true">{live ? "CC" : "DP"}</span><span><strong>{live ? "Admin workspace" : "Design preview"}</strong>
-      <a href="#/home" onClick={onNavigate}>Exit preview</a></span></div>
+      <a href="#/home" onClick={onNavigate}>{live?"Back to home":"Exit preview"}</a></span></div>
   </>;
 }
 function AdminBreadcrumbs({ title, detail }: { title: string; detail?: string }) {

@@ -32,8 +32,8 @@ const advisory = {
 const fixture = () => sharp({ create: { width: 64, height: 64, channels: 3, background: "#111111" } })
   .withMetadata({ exif: { IFD0: { Copyright: "Synthetic metadata marker" } } }).png().toBuffer();
 
-function app(provider?: AiProvider, account_status = "active", db?: typeof fetch, enabled = true) {
-  return request(createApp({ ...config, AI_ENABLED: enabled }, { aiProvider: provider, auth: {
+function app(provider?: AiProvider, account_status = "active", db?: typeof fetch, enabled = true, overrides: Partial<typeof config> = {}) {
+  return request(createApp({ ...config, AI_ENABLED: enabled, ...overrides }, { aiProvider: provider, auth: {
     verify: async () => ({ id: actor, email: "fixture@example.invalid", email_confirmed_at: "2026-12-01T00:00:00Z" }),
     getProfile: async () => ({ id: actor, role: "citizen", account_status }),
     createClient: supplied => createSupabaseClient(config, async () => supplied,
@@ -75,6 +75,20 @@ test("only authorized, validated, metadata-stripped photos reach the provider", 
   assert.deepEqual(response.body.data.qualityAssessment.warnings, ["LOW_RESOLUTION", "VERY_DARK"]);
   assert.equal(response.body.data.authenticityVerified, false);
   assert.equal(response.body.data.requiresReview, true);
+});
+
+test("approved automatic analysis is available only in local development", async () => {
+  const provider: AiProvider = async () => advisory;
+  const settings = { AI_LOCAL_AUTOMATIC_ANALYSIS: true, AI_DATA_HANDLING_APPROVED: true };
+  const local = app(provider, "active", undefined, true, { ...settings, NODE_ENV: "development" });
+  const production = app(provider, "active", undefined, true, { ...settings, NODE_ENV: "production" });
+  const bytes = await fixture();
+  const send = (http: ReturnType<typeof app>) => http.post(endpoint).set("Authorization", token)
+    .attach("file", bytes, { filename: "photo.png", contentType: "image/png" });
+  const state = await local.get(prefix + "/ai/status").set("Authorization", token).expect(200);
+  assert.equal(state.body.data.automaticAnalysis, true);
+  await send(local).expect(200);
+  await send(production).expect(400);
 });
 
 test("unknown categories, unrelated images and malformed output fail safely", async () => {

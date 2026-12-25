@@ -8,6 +8,7 @@ import { DataTable, ErrorState, LoadingSkeleton, PageHeader, PriorityBadge, Sect
 import { shortDate, statuses } from "./contracts";
 import type { Priority, Status } from "./contracts";
 import "./admin.css";
+import ComplaintReview from "./ComplaintReview";
 
 type Summary = {
   reference: string;
@@ -16,6 +17,8 @@ type Summary = {
   status: Status;
   priority: Priority | null;
   submitted_at: string;
+  duplicate_reference?: string | null;
+  duplicate_reason?: string | null;
 };
 type Results = {
   rows: Summary[];
@@ -24,18 +27,52 @@ type Results = {
 };
 const pageSize = 25;
 
-function ComplaintTable({ rows }: { rows: Summary[] }) {
+type Selection = Pick<Summary,"reference"|"duplicate_reference">;
+function DuplicateGroups({ rows, open }: { rows: Summary[]; open: (row: Selection) => void }) {
+  const byId = new Map(rows.map(row => [row.reference, row]));
+  const groups = new Map<string, Summary[]>();
+  for (const row of rows) {
+    if (!row.duplicate_reference) continue;
+    let original: string = row.duplicate_reference;
+    const seen = new Set([row.reference]);
+    while (!seen.has(original)) {
+      seen.add(original);
+      const next = byId.get(original)?.duplicate_reference;
+      if (!next) break;
+      original = next;
+    }
+    const group = groups.get(original) ?? [];
+    group.push(row);
+    groups.set(original, group);
+  }
+  if (!groups.size) return null;
+  return <SectionCard title="Related reports on this page">
+    {Array.from(groups, ([reference, matches]) => <div key={reference} className="ad-actions">
+      <button className="ad-button ad-secondary" onClick={() => open(byId.get(reference) ?? { reference })}>
+        Review original {reference}
+      </button>
+      {matches.map(row => <button className="ad-button ad-secondary" key={row.reference}
+        onClick={()=>open(row)}>{row.reference} · {row.duplicate_reason}</button>)}
+    </div>)}
+  </SectionCard>;
+}
+
+function ComplaintTable({ rows, open }: { rows: Summary[]; open: (row: Summary) => void }) {
   return <DataTable rows={rows} rowKey={row => row.reference} pageSize={pageSize} columns={[
-    { heading: "Reference", render: row => row.reference },
+    { heading: "Reference", render: row => <button className="ad-button" onClick={() => open(row)}>Review {row.reference}</button> },
     { heading: "Complaint", render: row => <div className="ad-tabletitle"><strong>{row.title}</strong><small>{row.category}</small></div> },
     { heading: "Status", render: row => <StatusBadge value={row.status} /> },
     { heading: "Priority", render: row => <PriorityBadge value={row.priority ?? "unassessed"} /> },
     { heading: "Submitted", render: row => shortDate(row.submitted_at) },
+    { heading: "Duplicate review", render: row => row.duplicate_reference ?
+      <div className="ad-tabletitle"><strong>Possible match · {row.duplicate_reference}</strong><small>{row.duplicate_reason}</small></div>
+      : "—" },
   ]} />;
 }
 
 function ComplaintData({ register }: { register: boolean }) {
   const [query, setQuery] = useState("");
+  const [selected, select] = useState<Selection>();
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(0);
   const [attempt, retry] = useState(0);
@@ -63,6 +100,8 @@ function ComplaintData({ register }: { register: boolean }) {
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   return <>
     <PageHeader title={register ? "All Complaints" : "Overview"} description="Live Civic Connect complaints" />
+    {selected && <ComplaintReview reference={selected.reference} match={selected.duplicate_reference}
+      close={() => select(undefined)} refresh={() => retry(value => value + 1)} />}
     {register && <form className="ad-actions" onSubmit={event => {
       event.preventDefault();
       const value = new FormData(event.currentTarget).get("search");
@@ -89,8 +128,9 @@ function ComplaintData({ register }: { register: boolean }) {
             <div key={category.category} className="ad-lineitem">{category.category}<strong>{category.total}</strong></div>) : <p>No complaints by category yet.</p>}</SectionCard>
         </div>
       </>}
+      {register && <DuplicateGroups rows={data.rows.slice(0,pageSize)} open={select}/>}
       <SectionCard title={register ? "Complaint register" : "Recent complaints"}>
-        <ComplaintTable rows={data.rows.slice(0, register ? pageSize : 4)} />
+        <ComplaintTable rows={data.rows.slice(0, register ? pageSize : 4)} open={select} />
         {register && (page > 0 || data.rows.length > pageSize) && <div className="ad-actions">
           <button className="ad-button ad-secondary" disabled={!page} onClick={() => setPage(page - 1)}>Previous</button>
           <span>Page {page + 1}</span>

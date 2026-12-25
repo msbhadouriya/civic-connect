@@ -15,6 +15,8 @@ const creation = z.strictObject({
   longitude: z.number().min(-180).max(180).nullish(),
   location_address: optionalText(300),
   landmark: optionalText(200),
+  severity: z.enum(["low", "medium", "high", "critical"]).optional(),
+  duplicate_acknowledged: z.boolean().optional(),
 }).refine(body => (body.latitude == null) === (body.longitude == null));
 
 const positiveInteger = z.string().regex(/^[1-9][0-9]{0,4}$/).transform(Number);
@@ -65,6 +67,8 @@ export function complaintSubmission(req: Pick<Request, "headersDistinct" | "body
     ...(body.latitude == null ? {} : { p_latitude: body.latitude, p_longitude: body.longitude! }),
     ...(body.location_address == null ? {} : { p_location_address: body.location_address }),
     ...(body.landmark == null ? {} : { p_landmark: body.landmark }),
+    ...(body.severity === undefined ? {} : { p_priority: body.severity }),
+    ...(body.duplicate_acknowledged === undefined ? {} : { p_duplicate_acknowledged: body.duplicate_acknowledged }),
   };
 }
 

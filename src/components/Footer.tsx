@@ -14,7 +14,7 @@ const quickLinks = [
 
 const platformLinks = [
   { label: "File Complaint", href: "#/citizen/report" },
-  { label: "Dashboard", href: "#/citizen" },
+  { label: "My Complaints", href: "#/citizen/explore/mine" },
   { label: "Admin Panel" },
   { label: "Rewards" },
   { label: "Reports", href: "#recent-reports" },

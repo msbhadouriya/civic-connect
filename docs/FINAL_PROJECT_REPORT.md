@@ -1,4 +1,10 @@
-# Step 05 final integration report
+# Civic Connect submission
+
+The current academic submission includes a [project report](submission/Civic-Connect.pdf), an [editable report](submission/Civic-Connect.docx) and a [presentation](submission/Civic-Connect.pptx). The team and group number follow the existing presentation.
+
+The local citizen entry is `/#/home`. Use `/#/admin/complaints` in a separate admin session for review. The project demonstrates internal assignment and recorded resolution. It has no government affiliation. The homepage gallery remains illustrative.
+
+## Historical Step 05 integration report
 
 Deadline is 9 December 2026. The final local build passed at 17:08 IST on 8 December 2026.
 

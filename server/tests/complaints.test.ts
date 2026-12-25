@@ -86,6 +86,20 @@ test("creation forwards only accepted canonical fields and returns 201 or 200 wi
   }
 });
 
+test("reviewed submissions save severity without a citizen duplicate acknowledgement", async () => {
+  const { http } = harness(async (url, init) => {
+    assert.equal(new URL(String(url)).pathname, "/rest/v1/rpc/civic_create_reviewed_complaint");
+    const args = JSON.parse(String(init?.body));
+    assert.equal(args.p_priority, "high");
+    assert.equal(args.p_duplicate_acknowledged, undefined);
+    return Response.json({ ...summary, replayed: false, potential_duplicate: false });
+  });
+  const result = await http.post(route).set("Authorization", bearer)
+    .set("Idempotency-Key", key).send({ ...input, severity: "high" });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.data.potential_duplicate, false);
+});
+
 test("strict body validation rejects malformed input, protected fields and unsupported idempotency keys", async () => {
   let calls = 0;
   const { http } = harness(async () => { calls++; return Response.json({}); },

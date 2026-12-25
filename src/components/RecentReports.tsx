@@ -42,7 +42,7 @@ function ReportCard({ report }: { report: Report }) {
   );
 }
 
-export default function RecentReports() {
+export default function RecentReports({ onViewReports }: { onViewReports?: () => void }) {
   const track = useRef<HTMLUListElement>(null);
   const motion = useRef({ frame: 0, target: 0, velocity: 0, remainder: 0, time: 0 });
   const drag = useRef<{ id: number; x: number; left: number; moved: boolean } | null>(null);
@@ -169,7 +169,8 @@ export default function RecentReports() {
               <button type="button" aria-label="Previous reports" disabled={position <= 1} onClick={() => moveByCard(-1)}><ChevronLeft size={20} /></button>
               <button type="button" aria-label="Next reports" disabled={position >= max - 1} onClick={() => moveByCard(1)}><ChevronRight size={20} /></button>
             </div>}
-            <button className="reports-all" type="button" aria-expanded={expanded} aria-controls="reports-track" onClick={() => {
+            <button className="reports-all" type="button" aria-expanded={onViewReports?undefined:expanded} aria-controls={onViewReports?undefined:"reports-track"} onClick={() => {
+              if (onViewReports) { onViewReports(); return; }
               if (!expanded) savedPosition.current = position;
               setExpanded(!expanded);
             }}>{expanded ? "Back to Gallery" : "View All Reports"} <ArrowRight size={17} aria-hidden="true" /></button>

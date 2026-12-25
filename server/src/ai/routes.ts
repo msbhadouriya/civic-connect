@@ -19,6 +19,8 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
   const router = Router();
   const verify = authenticate(config, logger, auth);
   const service = aiService(config, provider ?? geminiProvider(config));
+  const automaticAnalysis = config.NODE_ENV === "development" && config.AI_LOCAL_AUTOMATIC_ANALYSIS &&
+    config.AI_DATA_HANDLING_APPROVED;
   const inFlight = new Set<string>();
   const duplicateLimit = rateLimit({
     windowMs: 60_000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false,
@@ -31,7 +33,8 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
   };
   router.get("/ai/status", noStore, verify, requireCitizenRead, (req, res) => {
     if (Object.keys(req.query).length) throw new ApiError(400, "VALIDATION_ERROR", "Unexpected query parameters.");
-    res.json({ success: true, data: { status: service.status(), manualFallbackAvailable: true }, requestId: res.locals.requestId });
+    res.json({ success: true, data: { status: service.status(), manualFallbackAvailable: true,
+      ...(automaticAnalysis ? { automaticAnalysis: true } : {}) }, requestId: res.locals.requestId });
   });
   router.get("/complaints/:id/ai-duplicate-assessment", noStore, verify, requireCitizenMutation, duplicateLimit, async (req, res) => {
     const id = uuid.safeParse(req.params.id);
@@ -70,7 +73,7 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
         consent: value => value === "true",
         description: value => value.length <= 1000,
       }, 4001);
-      if (form.fields.consent !== "true") {
+      if (!automaticAnalysis && form.fields.consent !== "true") {
         throw new ApiError(400, "AI_CONSENT_REQUIRED", "Confirm external AI processing before requesting analysis.");
       }
       const image = await processEvidence(form.bytes, form.mime);

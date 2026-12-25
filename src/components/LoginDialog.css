@@ -1,76 +1,88 @@
-﻿.citizen-login {
-  --login-navy: #102642;
-  --login-orange: #b74820;
+.citizen-login {
+  --login-navy: #0f172a;
+  --login-orange: #c2410c;
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(calc(100% - 2rem), 1180px);
+  width: min(100% - 2rem, 1040px);
+  max-width: none;
   max-height: calc(100dvh - 2rem);
-  border: 1px solid #e1dbd0;
-  border-radius: 24px;
+  border: 0;
+  border-radius: 22px;
   overflow: auto;
   color: var(--login-navy);
-  background:
-    linear-gradient(#1535560b 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, #1535560b 1px, transparent 1px) 0 0 / 48px 48px,
-    radial-gradient(ellipse at 95% 6%, #ffebd7, transparent 45%),
-    #f7f6f1;
-  box-shadow: 0 25px 90px #0d203f45;
+  background: white;
+  font-family: var(--font-sans);
+  box-shadow: 0 24px 80px #0f234536;
 }
-.citizen-login::backdrop { background: #0c1e37a8; backdrop-filter: blur(4px); }
-.citizen-login-layout {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  align-items: center;
-  gap: clamp(1.5rem, 4vw, 4rem);
-  padding: clamp(2rem, 5vw, 4.5rem);
-}
+.citizen-login::backdrop { background: #10264255; backdrop-filter: blur(6px); }
+.citizen-login-layout { position: relative; display: grid; grid-template-columns: 1.08fr 1fr; }
 .citizen-login-close {
   position: absolute;
-  inset: 0.7rem 0.7rem auto auto;
+  inset: 14px 14px auto auto;
   display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
-  place-items: center;
   border-radius: 50%;
-  background: #fff8;
+  background: #f1f5f9;
   cursor: pointer;
 }
-.citizen-login-brand { display: flex; align-items: center; gap: 0.7rem; font: 700 clamp(1rem, 2vw, 1.5rem) Georgia, serif; text-transform: uppercase; letter-spacing: 0.13em; }
-.citizen-login-brand img { width: 46px; height: 46px; mix-blend-mode: multiply; }
-.citizen-login-intro p { margin-block: 2.25rem 1.2rem; font: 700 clamp(1.8rem, 3.6vw, 3.6rem)/1.06 Georgia, serif; letter-spacing: -0.045em; }
-.citizen-login-intro em { color: var(--login-orange); text-decoration: underline #b7482050; text-underline-offset: 0.15em; text-decoration-thickness: 2px; }
-.citizen-login-intro > span { display: block; max-width: 37ch; color: #465369; font-size: clamp(1rem, 1.65vw, 1.25rem); }
-.citizen-login-card { min-width: 0; border: 1px solid #ddd5c7; border-top: 3px solid #ec855c; border-radius: 18px; background: #fffdf8; padding: clamp(1rem, 2.5vw, 2rem); box-shadow: 0 16px 30px #132e4421; }
-.citizen-login h2 { margin: 0 0 1.15rem; font: 700 clamp(2.35rem, 4vw, 3.3rem)/1 Georgia, serif; letter-spacing: -0.045em; }
-.citizen-login form { display: grid; gap: 0.52rem; font-size: 0.875rem; }
-.citizen-login form > label { font-size: 0.75rem; font-weight: 750; letter-spacing: 0.09em; text-transform: uppercase; }
-.citizen-login input:not([type="checkbox"]) { min-height: 44px; width: 100%; min-width: 0; border: 1px solid #d9cec1; border-radius: 8px; padding: 0.6rem 0.75rem; background: #faf5ed; }
-.citizen-login form > input { margin-bottom: 0.25rem; }
-.citizen-login :is(button, input):focus-visible { outline: 2px solid var(--login-orange); outline-offset: 2px; }
-.citizen-login-password { position: relative; }
-.citizen-login-password input { padding-right: 3rem !important; }
-.citizen-login-password button { position: absolute; inset: 0 0 0 auto; display: grid; width: 42px; place-items: center; cursor: pointer; }
-.citizen-login-options { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0.4rem 0; }
-.citizen-login-options label { display: flex; align-items: center; gap: 0.35rem; }
-.citizen-login-options input { accent-color: var(--login-navy); }
-.citizen-login-options button, .citizen-login-register button { cursor: pointer; font-weight: 650; text-decoration: underline; text-underline-offset: 0.2em; }
-.citizen-login-submit { display: flex; align-items: center; justify-content: center; min-height: 46px; gap: 0.5rem; border-radius: 999px; background: var(--login-navy); color: white; font-weight: 750; cursor: pointer; }
-.citizen-login-submit:hover { background: #193b70; }
-.citizen-login-register, .citizen-login-message { margin-top: 0.5rem; text-align: center; }
-.citizen-login-message { color: #843712; }
-@media (max-width: 740px) {
-  .citizen-login-layout { grid-template-columns: minmax(0, 1fr); padding-top: 3rem; }
-  .citizen-login-intro p { margin: 1rem 0 0.5rem; }
+.citizen-login-intro {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(2rem, 4vw, 3.25rem);
+  color: white;
+  background: linear-gradient(155deg, #102e58de, #102e5866 28%, #081d3ad9 60%, #081d3af7),
+              url('../assets/hero-city.jpg') 60% center / cover;
 }
-
-.citizen-login a { font-weight: 650; text-decoration: underline; text-underline-offset: 0.2em; }
-.citizen-login .citizen-login-agreement { display:flex; gap:0.6rem; align-items:flex-start; text-transform:none; letter-spacing:0; margin-block:0.4rem; }
-.citizen-login-agreement input { margin-top:0.15rem; }
-.citizen-login-demo { text-align:center; color:#465369; font-size:0.75rem; }
-
-.citizen-login-actions { display:grid; gap:0.8rem; }
-.citizen-login-google { min-height:44px; border:1px solid #d9cec1; border-radius:999px; font-weight:700; cursor:pointer; }
-.citizen-login-google:hover { background:#faf5ed; }
-.citizen-login button:disabled { opacity:0.6; cursor:not-allowed; }
+.citizen-login-brand { display: flex; align-items: center; gap: .75rem; font-size: 1.4rem; font-weight: 750; letter-spacing: -.03em; }
+.citizen-login-brand img { width: 46px; height: 46px; padding: 4px; border-radius: 50%; background: white; object-fit: contain; }
+.citizen-login-intro p { margin-top: auto; padding-top: 5rem; font-size: clamp(1.75rem, 3.2vw, 2.55rem); font-weight: 750; line-height: 1.13; letter-spacing: -.045em; }
+.citizen-login-intro em { font-style: normal; color: #ff9a54; }
+.citizen-login-intro > span { margin-top: 1rem; color: #e2e8f0; line-height: 1.6; }
+.citizen-login-card { min-width: 0; align-self: center; padding: 3.5rem clamp(2rem, 4vw, 3.5rem) 2.75rem; }
+.citizen-login h2 { margin-bottom: 1.6rem; font-size: clamp(1.8rem, 3vw, 2.2rem); font-weight: 750; line-height: 1.15; letter-spacing: -.04em; }
+.citizen-login form { display: grid; grid-template-columns: minmax(0,1fr); gap: .55rem; font-size: .875rem; }
+.citizen-login form > label { font-weight: 650; }
+.citizen-login input:not([type="checkbox"]) { min-height: 48px; width: 100%; min-width: 0; border: 1px solid #cbd5e1; border-radius: 10px; padding: .65rem .9rem; font-size: 1rem; }
+.citizen-login form > input { margin-bottom: .5rem; }
+.citizen-login :is(button, input, a):focus-visible { outline: 2px solid #ea580c; outline-offset: 2px; }
+.citizen-login-password { position: relative; }
+.citizen-login .citizen-login-password input { padding-right: 3rem; }
+.citizen-login-password button { position: absolute; inset: 0 0 0 auto; display: grid; width: 46px; place-items: center; color: #475569; cursor: pointer; }
+.citizen-login-options { text-align: right; margin-bottom: .75rem; }
+.citizen-login a { color: var(--login-orange); font-weight: 650; }
+.citizen-login a:hover { text-decoration: underline; }
+.citizen-login-submit, .citizen-login-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  gap: .5rem;
+  border-radius: 999px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .18s;
+}
+.citizen-login-submit { background: var(--login-orange); color: white; }
+.citizen-login-submit:hover { background: #9a3412; }
+.citizen-login-google { border: 1px solid #cbd5e1; margin-top: .25rem; }
+.citizen-login-google:hover, .citizen-login-close:hover { background: #e2e8f0; }
+.citizen-login-register, .citizen-login-message { margin-top: .9rem; text-align: center; color: #475569; }
+.citizen-login-message { color: #843712; overflow-wrap: anywhere; }
+.citizen-login .citizen-login-agreement { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; margin-block: .4rem; }
+.citizen-login-agreement input { margin-top: .2rem; accent-color: var(--login-orange); }
+.citizen-login-demo { color: #475569; font-size: .8rem; }
+.citizen-login-actions { display: grid; gap: .8rem; }
+.citizen-login button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 800px) {
+  .citizen-login { width: min(100% - 1.5rem, 460px); }
+  .citizen-login-layout { grid-template-columns: minmax(0,1fr); }
+  .citizen-login-intro { padding: 1.25rem; }
+  .citizen-login-intro p, .citizen-login-intro > span { display: none; }
+  .citizen-login-brand { font-size: 1.15rem; }
+  .citizen-login-brand img { width: 36px; height: 36px; }
+  .citizen-login-close { top: 20px; }
+  .citizen-login-card { padding: 1.5rem clamp(1rem, 5vw, 2rem); }
+}

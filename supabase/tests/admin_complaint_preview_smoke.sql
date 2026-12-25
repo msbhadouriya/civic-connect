@@ -28,7 +28,7 @@ begin
       or jsonb_array_length(payload->'rows') <> least(26, expected)
       or (select coalesce(sum(value::bigint), 0) from jsonb_each_text(payload->'statuses')) <> expected
       or exists (select 1 from jsonb_array_elements(payload->'rows') row
-        where row - array['reference','title','category','status','priority','submitted_at'] <> '{}'::jsonb)
+        where row - array['reference','title','category','status','priority','submitted_at','duplicate_reference','duplicate_reason'] <> '{}'::jsonb)
     then
       raise exception 'Admin preview returned an incorrect summary';
     end if;
