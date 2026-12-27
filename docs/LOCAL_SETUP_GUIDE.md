@@ -12,29 +12,25 @@ Set-Location -LiteralPath .\civic-connect
 node --version
 npm.cmd --version
 npm.cmd ci
-npm.cmd --prefix server ci
 ```
 
 Cloning requires repository access. If you already extracted a source archive, skip the first two commands. Both package directories have lockfiles. Stop local servers before reinstalling dependencies in an existing checkout.
 
 ## 2. Prepare local settings
 
-The following commands create missing files and preserve existing values.
+For the shared project, the tracked frontend settings are sufficient for the base development server. For private uploads and analysis, create the ignored backend file once.
 
 ```powershell
-if (!(Test-Path -LiteralPath .env.local)) { Copy-Item -LiteralPath .env.example -Destination .env.local }
 if (!(Test-Path -LiteralPath server/.env)) { Copy-Item -LiteralPath server/.env.example -Destination server/.env }
 ```
 
-Edit these files locally. Use the same authorized Supabase project in both. Keep the examples free of real credentials.
-
 | File | Settings |
 | --- | --- |
-| `.env.local` | Set `VITE_SUPABASE_URL` to the project HTTPS origin and `VITE_SUPABASE_PUBLISHABLE_KEY` to its publishable key. Use `VITE_API_BASE_URL=http://127.0.0.1:5000/api/v1`. |
-| `server/.env` | Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` explicitly. Preserve the example origins, port and API prefix for local use. Environment variables provided by the shell override file settings. |
+| `.env.local` | Already tracked with the public URL and browser key. Use .env.development.local for local overrides. Use `VITE_API_BASE_URL=http://127.0.0.1:5000/api/v1`. |
+| `server/.env` | In development leave both Supabase fields blank to inherit .env.local or set both explicitly for another project. Preserve the example origins, port and API prefix for local use. Environment variables provided by the shell override file settings. |
 | Private evidence | For full submission and download, configure the dedicated server-only `SUPABASE_EVIDENCE_SECRET_KEY` and set `EVIDENCE_STORAGE_ENABLED=true`. With storage disabled, evidence operations cannot complete. |
-| Optional image analysis | Leave AI flags false for a manual-only setup. For approved analysis, configure `GEMINI_MODEL` and `GEMINI_API_KEY` on the server, set `AI_ENABLED=true` and set `AI_DATA_HANDLING_APPROVED=true` only after processing is authorized. |
-| Automatic analysis | `AI_LOCAL_AUTOMATIC_ANALYSIS=true` applies only in development with approved analysis. Otherwise use the offered consent flow. Keep `AI_LIVE_TEST_ENABLED=false` during normal use. Live model calls may consume quota. |
+| Optional image analysis | Automatic report scanning requires these settings. For approved analysis, configure `GEMINI_MODEL` and `GEMINI_API_KEY` on the server, set `AI_ENABLED=true` and set `AI_DATA_HANDLING_APPROVED=true` only after processing is authorized. |
+| Automatic analysis | `AI_LOCAL_AUTOMATIC_ANALYSIS=true` applies only in development with approved analysis. The automatic scan cannot advance without approval. Keep `AI_LIVE_TEST_ENABLED=false` during normal use. Live model calls may consume quota. |
 
 All `VITE_` values are browser-visible. Never put privileged credentials in them. Do not paste secrets into chat, commits, presentation slides or logs. Restart both services after changing configuration.
 
@@ -55,19 +51,9 @@ Review the target, migration SQL and recovery plan before applying changes. Use 
 
 ## 4. Start and verify
 
-Open two PowerShell terminals at the repository root. Start the API in the first.
+Run `npm.cmd run dev` at the repository root. First launch installs missing server dependencies. After a server lockfile change, stop the servers and run `npm.cmd --prefix server ci` before restarting.
 
-```powershell
-npm.cmd run dev:server
-```
-
-Start the client in the second.
-
-```powershell
-npm.cmd run dev -- --host 127.0.0.1 --strictPort
-```
-
-Open [Home](http://127.0.0.1:5173/). Check the API in a third terminal.
+Open [Home](http://127.0.0.1:5173/). Check the API in a second terminal.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:5000/api/v1/health

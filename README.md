@@ -6,19 +6,18 @@ Group 12 built Civic Connect as an independent academic prototype for reporting 
 
 ## Run locally
 
-For a public preview after cloning, run `npm ci` and `npm run dev` from the repository root. Open the local URL printed by Vite. Home, About and the public map work without environment files. Map tiles require internet access.
+Use Node.js 24.11 or newer within the 24.x line. From a fresh checkout run both commands in one terminal.
 
-The tracked `.env.local` contains only the public Supabase URL, browser publishable key and OTP flag. Fresh clones connect to the shared project. Never add passwords or private credentials to this tracked file. For a different project, override the public settings in an ignored `.env.development.local` and restart Vite. Citizen API calls also require the backend below.
-
-Use Node.js 24.11 or later in the 24.x line, npm and a configured Supabase project. Follow the [installation and configuration guide](docs/LOCAL_SETUP_GUIDE.md) before starting the servers. Run these commands from the repository root in separate PowerShell terminals.
-
-```powershell
-npm.cmd run dev:server
+```sh
+npm ci
+npm run dev
 ```
 
-```powershell
-npm.cmd run dev -- --host 127.0.0.1 --strictPort
-```
+The first launch installs missing server packages from the server lockfile. The command starts the API on port 5000 and Vite on port 5173. Stop both with Ctrl+C. Use `npm run dev:web` or `npm run dev:server` for a single service.
+
+The tracked `.env.local` contains only the public Supabase URL, browser publishable key and OTP flag. Fresh clones connect to the shared project. Never add passwords or private credentials to this tracked file. The public pages also work without Supabase settings in frontend-only mode.
+
+Sign-in requires an existing account. Automatic photo analysis and private uploads require additional server configuration. See the [local setup guide](docs/LOCAL_SETUP_GUIDE.md) before filing a complaint. Map tiles require internet access.
 
 | Destination | Access |
 | --- | --- |

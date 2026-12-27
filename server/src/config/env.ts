@@ -75,8 +75,10 @@ export function loadConfig(): Config {
   const values = { ...local, ...process.env };
   if ((values.NODE_ENV ?? "development") === "development") {
     const frontend = readEnv(new URL("../.env.local", serverRoot));
-    values.SUPABASE_URL ??= frontend.VITE_SUPABASE_URL;
-    values.SUPABASE_PUBLISHABLE_KEY ??= frontend.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!values.SUPABASE_URL && !values.SUPABASE_PUBLISHABLE_KEY) {
+      values.SUPABASE_URL = frontend.VITE_SUPABASE_URL;
+      values.SUPABASE_PUBLISHABLE_KEY = frontend.VITE_SUPABASE_PUBLISHABLE_KEY;
+    }
   }
   return validateConfig(values);
 }
