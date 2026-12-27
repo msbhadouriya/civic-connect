@@ -7,7 +7,9 @@ function config() {
   const url = import.meta.env.VITE_SUPABASE_URL?.trim();
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-  if (!url || !key?.startsWith("sb_publishable_")) {
+  if (!url || !URL.canParse(url) || !/^https?:\/\//i.test(url) ||
+      new URL(url).hostname === "your-project-ref.supabase.co" ||
+      !key?.startsWith("sb_publishable_")) {
     throw new Error("Set VITE_SUPABASE_URL and a publishable VITE_SUPABASE_PUBLISHABLE_KEY.");
   }
   return { url, key };

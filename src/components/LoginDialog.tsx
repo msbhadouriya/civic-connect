@@ -12,7 +12,7 @@ const otpEnabled = import.meta.env.VITE_PASSWORD_RESET_OTP === "true";
 export default function LoginDialog({ dialogRef, mode, onDismiss, required = false }: {
   dialogRef: RefObject<HTMLDialogElement | null>; mode: AuthMode; onDismiss: () => void; required?: boolean;
 }) {
-  const { recovery, callbackError, updatePassword, logout }=useAuth();
+  const { recovery, callbackError, updatePassword, logout, setupRequired }=useAuth();
   const [visible,setVisible]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
@@ -115,7 +115,10 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
       </div>
       <div className="citizen-login-card">
         <h2 id="login-title">{title}</h2>
-        {verifying&&!otpEnabled?<div className="citizen-login-actions"><a href="#/sign-in">Return to Sign In</a></div>
+        {setupRequired?<div className="citizen-login-actions">
+          <p role="alert" className="break-words">Sign-in needs Supabase setup. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local, then restart Vite.</p>
+          <a href="#/home">Return home</a>
+        </div>:verifying&&!otpEnabled?<div className="citizen-login-actions"><a href="#/sign-in">Return to Sign In</a></div>
         :verifying?<form onSubmit={submit}>
           <label className="break-all" htmlFor="reset-code">8-digit code for {recoveryEmail}</label>
           <input id="reset-code" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code"

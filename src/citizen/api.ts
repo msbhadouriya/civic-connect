@@ -1,9 +1,12 @@
 import { getSupabaseClient } from "../lib/supabase";
 
-const base = new URL(import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000/api/v1");
-if (base.username || base.password || base.search || base.hash ||
-    (base.protocol !== "https:" && !(base.protocol === "http:" && ["127.0.0.1", "localhost"].includes(base.hostname)))) {
-  throw new Error("Invalid Civic Connect API URL.");
+function apiBase() {
+  const base = new URL(import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000/api/v1");
+  if (base.username || base.password || base.search || base.hash ||
+      (base.protocol !== "https:" && !(base.protocol === "http:" && ["127.0.0.1", "localhost"].includes(base.hostname)))) {
+    throw new Error("Invalid Civic Connect API URL.");
+  }
+  return base;
 }
 
 export class ClientApiError extends Error {
@@ -17,6 +20,7 @@ export async function api<T>(path: string, options: {
   key?: string; download?: boolean;
 } = {}): Promise<T> {
   if (!path.startsWith("/") || path.includes("\\")) throw new Error("Invalid API route.");
+  const base = apiBase();
   const url = new URL(base.href.replace(/\/$/, "") + path);
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname.replace(/\/$/, "") + "/")) {
     throw new Error("Invalid API route.");

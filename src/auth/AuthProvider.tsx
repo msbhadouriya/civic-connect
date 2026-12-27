@@ -79,6 +79,7 @@ function completeCallback(): Promise<Callback> {
 }
 
 type AuthState = {
+  setupRequired: boolean;
   session: Session | null; profile: Profile | null; loading: boolean; profileLoading: boolean; recovery: boolean; callbackError: string;
   refreshProfile: () => Promise<void>; saveProfile: (changes: ProfileChanges)=>Promise<void>;
   logout: () => Promise<void>; updatePassword: (password: string) => Promise<void>;
@@ -93,9 +94,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileFor,setProfileFor]=useState<string>();
   const [recoveryId,setRecoveryId]=useState<string|null>(recoveryStored);
   const [callbackError,setCallbackError]=useState("");
+  const [setupRequired,setSetupRequired]=useState(false);
 
   useEffect(()=>{
-    const {auth}=getSupabaseClient();
+    let auth: ReturnType<typeof getSupabaseClient>["auth"];
+    try {
+      auth=getSupabaseClient().auth;
+    } catch {
+      // A fresh checkout can still serve public pages without an auth client.
+      setSetupRequired(true);
+      setLoading(false);
+      return;
+    }
     let active=true;
     const {data:{subscription}}=auth.onAuthStateChange((event,next)=>{
       if (!active || event==="INITIAL_SESSION") return;
@@ -156,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if(error) throw error;
   }
 
-  return <AuthContext.Provider value={{session,profile:profile?.id===userId?profile:null,loading,profileLoading:profileLoading||Boolean(userId&&profileFor!==userId),recovery:Boolean(userId&&recoveryId===userId),callbackError,refreshProfile,saveProfile,logout,updatePassword}}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{setupRequired,session,profile:profile?.id===userId?profile:null,loading,profileLoading:profileLoading||Boolean(userId&&profileFor!==userId),recovery:Boolean(userId&&recoveryId===userId),callbackError,refreshProfile,saveProfile,logout,updatePassword}}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(){
