@@ -8,7 +8,7 @@ Group 12 built Civic Connect as an independent academic prototype for reporting 
 
 For a public preview after cloning, run `npm ci` and `npm run dev` from the repository root. Open the local URL printed by Vite. Home, About and the public map work without environment files. Map tiles require internet access.
 
-For sign-in, copy `.env.example` to `.env.local` if the file does not already exist. Set the Supabase project URL and publishable key, then restart Vite. Never put server secrets in a VITE variable. Citizen API calls also require the backend below.
+The tracked `.env.local` contains only the public Supabase URL, browser publishable key and OTP flag. Fresh clones connect to the shared project. Never add passwords or private credentials to this tracked file. For a different project, override the public settings in an ignored `.env.development.local` and restart Vite. Citizen API calls also require the backend below.
 
 Use Node.js 24.11 or later in the 24.x line, npm and a configured Supabase project. Follow the [installation and configuration guide](docs/LOCAL_SETUP_GUIDE.md) before starting the servers. Run these commands from the repository root in separate PowerShell terminals.
 
