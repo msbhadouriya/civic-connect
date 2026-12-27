@@ -1,4 +1,4 @@
-﻿# Civic Connect Auth | Phase 1, Step 02.3
+# Civic Connect Auth | Phase 1, Step 02.3
 
 ## Hosted configuration
 
@@ -10,7 +10,7 @@ Development Site URL is `http://127.0.0.1:5173`. The remote allowlist contains j
 - `http://127.0.0.1:5173/?auth_callback=recovery`
 - `http://127.0.0.1:5173/?auth_callback=google`
 
-The hosted default mail service sends only to authorized team addresses and has a two-email-per-hour project limit. Current verification, resend and reset links use the default PKCE templates and should be opened in the browser that made the request. Optional token-hash templates are in `templates/`. Supabase rejected applying them with the built-in email provider. To enable general delivery or install the optional templates, configure custom SMTP in Supabase Authentication → Email → SMTP Settings. With the optional templates, ensure requests always specify the appropriate exact callback URL. Keep email-link tracking disabled. [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) · [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
+Custom SMTP is enabled. Password recovery uses an email code. Other PKCE email links should be opened in the browser that made the request. [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) · [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
 
 Google is disabled in the hosted project. In Google Cloud, create a Web application OAuth client, configure its consent screen and add the authorized redirect URI `https://kvkucyelmhucimsklnrl.supabase.co/auth/v1/callback`. Configure the Client ID and Client Secret under Supabase Authentication → Sign In / Providers → Google, then enable the provider. Keep the secret in Supabase and Google Cloud. The app's Google button checks provider availability before redirecting. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 
@@ -26,3 +26,14 @@ The citizen demo still stores complaints, notifications and feedback in the brow
 - **Live browser:** Invalid credentials, protected route redirect, error/expired-callback UI, Google availability and desktop/tablet/mobile Auth layout.
 - **Simulated browser:** Form validation, confirmation-required state, PKCE exchange, session refresh persistence, profile edits, reset and password update, logout and camera-to-local-complaint submission.
 - **Pending:** Actual inbox delivery, using emailed verification/resend and reset links, successful live account sign-in and Google consent callback. No hosted accounts or emails were created for browser tests. The database fixtures were rolled back.
+
+## Password recovery by email code
+
+The linked project uses custom SMTP and the recovery template in supabase/templates/recovery.html. The hosted OTP length is eight digits. Set VITE_PASSWORD_RESET_OTP=true when building against this project. Inbox delivery and live password changes require an account-owner test.
+
+1. Configure a custom SMTP provider in Authentication > SMTP using a verified sender. Keep SMTP credentials in Supabase only.
+2. In Authentication > Email Templates > Reset Password, use the contents of supabase/templates/recovery.html. Confirm the hosted email code length is eight digits.
+3. Confirm delivery to an authorized test inbox. Set VITE_PASSWORD_RESET_OTP=true in .env.local and restart Vite. Test a fresh code, an invalid code, password update and subsequent login. Rebuild deployed clients when changing this flag.
+4. To roll back, restore the default link template and disable the flag together.
+
+The code form uses verifyOtp with type recovery and relies on the PASSWORD_RECOVERY event. It does not require a privileged key.

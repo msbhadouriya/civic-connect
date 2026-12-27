@@ -4,7 +4,8 @@ import type { Complaint, Coordinates, Notice, Status } from "./mock";
 
 export type Category = { id: string; name: string };
 type CaseStatus = "submitted" | "pending" | "in_progress" | "resolved" | "reopened" | "rejected";
-type Summary = { id: string; complaint_number: string; title: string; category_id: string; status: CaseStatus; reported_at: string;
+const priorities = { low:"Low", medium:"Medium", high:"High", critical:"Critical" } as const;
+type Summary = { id: string; complaint_number: string; title: string; category_id: string; status: CaseStatus; reported_at: string; priority: keyof typeof priorities;
   latitude: number | null; longitude: number | null; location_address: string | null };
 type Detail = Summary & { description: string; category: Category | null };
 type Timeline = { id: string; status: CaseStatus; previousStatus: CaseStatus | null; createdAt: string };
@@ -22,7 +23,7 @@ export async function ownedReports(owner: string, signal: AbortSignal): Promise<
     reports.push(...result.items.map((row): Complaint => ({ id: row.id, reference: row.complaint_number, title: row.title,
       category: categories.get(row.category_id) ?? "Category unavailable", status: labels[row.status], description: "",
       coordinates: row.latitude != null && row.longitude != null ? [row.latitude,row.longitude] : undefined,
-      photo: "", location: row.location_address || "See complaint details", created: row.reported_at, department: "", priority: "Unavailable", owner, history: [] })));
+      photo: "", location: row.location_address || "See complaint details", created: row.reported_at, department: "", priority: priorities[row.priority] ?? "Unavailable", owner, history: [] })));
     if (!result.pagination.hasMore) break;
   }
   return reports;
@@ -58,7 +59,7 @@ export async function readReport(id: string, owner: string, signal: AbortSignal)
   const state = review.status === "fulfilled" ? review.value.data as { verification:string; department:string|null; duplicate:boolean } | null : null;
   return {
     id, reference: row.complaint_number, title: row.title, owner, description: row.description, photo: "",
-    category: row.category?.name ?? "Category unavailable", status: labels[row.status], priority: "Unavailable",
+    category: row.category?.name ?? "Category unavailable", status: labels[row.status], priority: priorities[row.priority] ?? "Unavailable",
     coordinates: row.latitude != null && row.longitude != null ? [row.latitude, row.longitude] : undefined,
     location: row.location_address ?? "No address recorded", created: row.reported_at,
     verification: state?.duplicate ? "Duplicate" : state?.verification,

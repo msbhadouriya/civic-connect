@@ -16,7 +16,7 @@ export type Complaint = {
   verification?: string;
   id: string; reference?: string; public?: boolean; title: string; category: string; status: Status; description: string;
   photo: string; location: string; coordinates?: Coordinates; created: string;
-  department: string; priority: "Low" | "Medium" | "High" | "Unavailable"; owner?: string;
+  department: string; priority: "Low" | "Medium" | "High" | "Critical" | "Unavailable"; owner?: string;
   history: Update[]; supporters?: string[]; feedback?: string;
 };
 export type Notice = { id: string; owner: string; complaintId: string; detail: string; created: string; read: boolean };

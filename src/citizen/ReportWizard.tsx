@@ -20,7 +20,6 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
   const [categories, setCategories] = useState<Category[]>([]);
   const [catalogueError, setCatalogueError] = useState("");
   const [attempt, retryCatalogue] = useState(0);
-  const [ai, setAi] = useState<AiStatus>();
   const saved = useRef<Receipt | undefined>(undefined);
 
   useEffect(() => {
@@ -28,15 +27,17 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
     void getCategories(request.signal).then(setCategories, error => {
       if (!request.signal.aborted) setCatalogueError(errorMessage(error));
     });
-    void api<AiStatus>("/ai/status", { signal: request.signal }).then(setAi, () => {});
     return () => request.abort();
   }, [attempt]);
 
   const analyzeImage: NonNullable<LedgerProps["analyzeImage"]> = async (file, { signal }) => {
+    const ai = await api<AiStatus>("/ai/status", { signal });
+    if (!ai.automaticAnalysis || !["AVAILABLE","CONFIGURED_UNVERIFIED"].includes(ai.status)) {
+      return { unavailable: true };
+    }
     const form = new FormData();
     form.append("file", file);
-    if (!ai?.automaticAnalysis) form.append("consent", "true");
-    return api("/ai/analyze-image", { method: "POST", body: form, signal });
+    return api<Awaited<ReturnType<NonNullable<LedgerProps["analyzeImage"]>>>>("/ai/analyze-image", { method: "POST", body: form, signal });
   };
 
   const submitReport: NonNullable<LedgerProps["submitReport"]> = async (report, { signal }) => {
@@ -81,7 +82,6 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
     }
   };
 
-  const aiAvailable = ai?.status === "AVAILABLE" || ai?.status === "CONFIGURED_UNVERIFIED";
   return <>
     {catalogueError && <div role="alert" className="cp-card cp-stack">
       <p>{catalogueError}</p><button type="button" className="cp-secondary" onClick={() => {
@@ -89,7 +89,7 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
       }}>Retry Categories</button>
     </div>}
     <CivicConnectApp categories={categories} lookupLocation={lookupLocation}
-      analyzeImage={aiAvailable ? analyzeImage : undefined} requireAiConsent={!ai?.automaticAnalysis}
+      analyzeImage={analyzeImage}
       submitReport={submitReport} />
   </>;
 }

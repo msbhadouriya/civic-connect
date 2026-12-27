@@ -1,9 +1,38 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, LockKeyhole, Printer, TriangleAlert, Upload } from "lucide-react";
+import { Camera, Check, LockKeyhole, Printer, Upload } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 const steps = ["Add a Photo", "Image Analysis", "Review & Submit", "Complaint Confirmed"];
+
+function ScanIllustration() {
+  return <svg className="cc-scan" viewBox="0 0 180 158" aria-hidden="true">
+    <defs>
+      <pattern id="scan-grid" width="9" height="9" patternUnits="userSpaceOnUse">
+        <path d="M9 0H0V9" stroke="currentColor" strokeOpacity=".2" fill="none"/>
+      </pattern>
+      <linearGradient id="scan-paper" x2="0" y2="1">
+        <stop stopColor="#e8eff9"/><stop offset=".6" stopColor="white"/>
+      </linearGradient>
+    </defs>
+    <rect x="133" y="2" width="38" height="17" rx="4" fill="#475569"/>
+    <text x="152" y="14" fill="white">.GIF</text>
+    <rect x="31" y="22" width="118" height="103" fill="url(#scan-grid)"/>
+    <path className="cc-corners" stroke="currentColor" strokeWidth="2.5" fill="none" d="M30 36V22H44 M136 22H150V36 M150 111V125H136 M44 125H30V111"/>
+    <g style={{filter:"drop-shadow(0 4px 4px #172b4526)"}}>
+      <path fill="url(#scan-paper)" d="M59 36H103L121 54V110H59Z"/>
+      <path fill="white" d="M103 36V54H121Z"/>
+      <rect x="79" y="54" width="22" height="11" rx="5.5" fill="#ff765c"/>
+      <path fill="#fa4826" d="M90 54v11h-5.5a5.5 5.5 0 010-11Z"/>
+      <circle cx="84.5" cy="70.5" r="5.5" fill="#a855f7"/>
+      <circle cx="95.5" cy="70.5" r="5.5" fill="#0abcfb"/>
+      <circle cx="84.5" cy="81.5" r="5.5" fill="#0acf83"/>
+      <rect x="92" y="95" width="32" height="16" rx="3" fill="#0f172a"/>
+      <text x="108" y="107" fill="white">.FIG</text>
+    </g>
+    <path className="cc-ray" d="M34 30H146" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+  </svg>;
+}
 const groups = [
   ["Title", ["title"]], ["Category", ["category"]], ["Description", ["description"]],
   ["Severity", ["severity"]], ["Location with Coordinates", ["location", "lat", "lng"]],
@@ -11,7 +40,6 @@ const groups = [
 ];
 const labels = { location: "Location", lat: "Latitude", lng: "Longitude" };
 const empty = { title: "", category: "", description: "", severity: "", location: "", lat: "", lng: "", notes: "" };
-const phases = [["cc-focus-lock", 23], ["cc-flash-sweep", 52], ["cc-photo-stamp", 83], ["cc-spring-detent", 100]];
 const subduedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ist = new Intl.DateTimeFormat("en-IN", {dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Kolkata"});
 
@@ -124,15 +152,15 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
   const [receipt, setReceipt] = useState(null);
   const [photo, setPhoto] = useState(null), [draft, setDraft] = useState(empty), [defaults, setDefaults] = useState(empty);
   const [analysis, setAnalysis] = useState("idle");
-  const rejectedPhoto = analysis === "unrelated";
+  const rejectedPhoto = analysis === "rejected";
   const [camera, setCamera] = useState("off"), [cameraNotice, setCameraNotice] = useState("");
-  const [phase, setPhase] = useState(""), [captureFillPct, setCaptureFillPct] = useState(0);
+  const [reason, setReason] = useState("");
   const [authorized, setAuthorized] = useState(false), [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState(""), [copied, setCopied] = useState("");
   const [locationState, setLocationState] = useState("idle");
   const [partialSave, setPartialSave] = useState(false);
   const input = useRef(null), video = useRef(null), heading = useRef(null), stream = useRef(null);
-  const timers = useRef(new Set()), captureTimers = useRef([]), copyTimer = useRef();
+  const timers = useRef(new Set()), copyTimer = useRef();
   const cameraGeneration = useRef(0), fileGeneration = useRef(0), urls = useRef(new Set());
   const analysisRequest = useRef(null), dispatchRequest = useRef(null), currentPhotoUrl = useRef("");
 
@@ -161,15 +189,12 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
     heading.current?.focus({ preventScroll: true });
     if (activeStep === 1 || rejectedPhoto) heading.current?.scrollIntoView({ block: "start" });
   }, [activeStep, rejectedPhoto]);
-  useEffect(() => {
-    if (activeStep === 1 && photo && analyzeImage && !requireAiConsent && analysis === "idle") runAnalysis();
-  }, [activeStep, photo, analyzeImage, requireAiConsent, analysis]);
 
   function reset() {
     cleanup();
     setActiveStep(0); setUnlockedStep(0); setReceipt(null);
     setPhoto(null); setDraft(empty); setDefaults(empty); setAnalysis("idle");
-    setCamera("off"); setCameraNotice(""); setPhase(""); setCaptureFillPct(0);
+    setCamera("off"); setCameraNotice(""); setReason("");
     setAuthorized(false); setDispatching(false); setError(""); setCopied("");
     setLocationState("idle"); setPartialSave(false);
   }
@@ -177,11 +202,15 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
     stopCamera(); setCamera("off"); setActiveStep(step); setError("");
   }
   async function stage(file) {
-    if (!file || receipt || dispatching) return;
+    if (!file || receipt || dispatching || analysisRequest.current || rejectedPhoto) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
       setError("Choose a JPEG, PNG, or WebP image up to 5 MiB."); return;
     }
     const attempt = ++fileGeneration.current, url = URL.createObjectURL(file);
+    const request = new AbortController();
+    analysisRequest.current = request;
+    go(0); setUnlockedStep(0); setAuthorized(false); setCameraNotice("");
+    setAnalysis("running"); setReason(""); setLocationState("idle");
     urls.current.add(url);
     try {
       const image = new Image();
@@ -189,18 +218,39 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
       await image.decode();
       const tags = await metadata(file);
       if (attempt !== fileGeneration.current) return;
-      analysisRequest.current?.abort(); analysisRequest.current = null;
-      captureTimers.current.forEach(timer => { window.clearTimeout(timer); timers.current.delete(timer); });
+      if (!analyzeImage || requireAiConsent) return rejectScan("Automatic analysis is unavailable.");
+      const gps = coordinates(tags) ? Promise.resolve(tags)
+        : Promise.resolve().then(() => lookupLocation?.()).catch(() => null);
+      const result = await analyzeImage(file, { signal: request.signal });
+      if (request.signal.aborted) return;
+      if (result?.unavailable) return rejectScan("Automatic analysis is unavailable. Try again later.");
+      if (result?.issueDetected !== true) {
+        return rejectScan(result?.issueDetected === false ? "No civic issue detected. Choose another photo." : "The issue is unclear. Try a clearer photo.");
+      }
+      const point = await gps;
+      if (request.signal.aborted) return;
+      const location = coordinates(point ?? {});
+      const values = { ...empty, title: result.titleSuggestion?.trim() ?? "",
+        description: result.descriptionSuggestion?.trim() ?? "", category: result.categorySuggestion?.name ?? "",
+        severity: ({LOW:"low",MODERATE:"medium",HIGH:"high",POTENTIALLY_URGENT:"critical"})[result.severitySuggestion] ?? "",
+        location, lat: location ? String(point.lat) : "", lng: location ? String(point.lng) : "" };
+      if (!values.title || !values.description || !values.category || !values.severity) {
+        return rejectScan("Incomplete analysis. Try a clearer photo.");
+      }
       revoke(currentPhotoUrl.current); currentPhotoUrl.current = url;
-      const initial = { ...empty, lat: tags.lat ?? "", lng: tags.lng ?? "" };
-      setPhoto({ file, url, tags }); setDraft(initial); setDefaults(initial); setAnalysis("idle");
-      setUnlockedStep(0); setAuthorized(false); setCameraNotice(""); go(0);
-      const update = ([name, value]) => { setPhase(name); setCaptureFillPct(value); };
-      update(subduedMotion() ? phases[3] : phases[0]);
-      if (!subduedMotion()) captureTimers.current = phases.slice(1).map((entry, index) => later(() => update(entry), [190, 380, 650][index]));
+      setPhoto({ file, url, tags }); setDraft(values); setDefaults(values);
+      setLocationState(location ? "done" : "error");
+      setAnalysis("done"); setUnlockedStep(1); go(1);
     } catch {
-      if (attempt === fileGeneration.current) setError("This photo could not be read. Choose another image.");
-    } finally { if (currentPhotoUrl.current !== url) revoke(url); }
+      if (!request.signal.aborted) rejectScan("Could not complete the scan. Check your connection and try again.");
+    } finally {
+      if (analysisRequest.current === request) analysisRequest.current = null;
+      if (currentPhotoUrl.current !== url) revoke(url);
+    }
+    function rejectScan(message) {
+      setAnalysis("rejected"); setReason(message);
+      later(reset, 2600);
+    }
   }
   async function toggleCamera() {
     if (camera !== "off") { stopCamera(); setCamera("off"); return; }
@@ -231,40 +281,6 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
       if (blob) void stage(new File([blob], "camera-capture.jpg", { type: "image/jpeg" }));
       else setCameraNotice("The frame could not be saved. Try again or choose a file.");
     }, "image/jpeg", 0.9);
-  }
-  function submitPhoto() {
-    if (rejectedPhoto) return;
-    if (!photo) { setError("Add a photo before opening Image Analysis."); return; }
-    if (captureFillPct < 100) { setError("Wait for the photo to finish staging."); return; }
-    setUnlockedStep(value => Math.max(value, 1)); go(1);
-    if (lookupLocation && locationState === "idle" && !coordinates(draft)) void fetchLocation();
-  }
-  function runAnalysis() {
-    if (!analyzeImage || (analysis !== "idle" && analysis !== "error") || analysisRequest.current) return;
-    const request = new AbortController(); analysisRequest.current = request;
-    setAnalysis("running");
-    Promise.resolve().then(() => analyzeImage(photo.file, { signal: request.signal })).then(result => {
-      if (request.signal.aborted) return;
-      if (result?.issueDetected === false) {
-        setAnalysis("unrelated");
-        setUnlockedStep(0);
-        setAuthorized(false);
-        go(0);
-        return;
-      }
-      if (result?.issueDetected !== true) {
-        setAnalysis("unclear");
-        return;
-      }
-      const values = { ...empty, title: result?.titleSuggestion ?? "", description: result?.descriptionSuggestion ?? "",
-        category: result?.categorySuggestion?.name ?? "", severity: ({LOW:"low",MODERATE:"medium",HIGH:"high",POTENTIALLY_URGENT:"critical"})[result?.severitySuggestion] ?? "",
-        lat: photo.tags.lat ?? "", lng: photo.tags.lng ?? "" };
-      setDefaults(values);
-      setDraft(previous => Object.fromEntries(Object.keys(empty).map(key => [key, previous[key] || values[key]])));
-      setAnalysis("done");
-    }).catch(() => { if (!request.signal.aborted) setAnalysis("error"); }).finally(() => {
-      if (analysisRequest.current === request) analysisRequest.current = null;
-    });
   }
   async function fetchLocation() {
     const generation = fileGeneration.current;
@@ -356,22 +372,18 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
       <main className="cc-main">
         <h1 tabIndex={-1} ref={heading}>{steps[activeStep]}</h1>
         <input hidden type="file" ref={input} aria-label="Choose photo" accept="image/jpeg,image/png,image/webp" onChange={event => { void stage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}/>
-        {!receipt && ((activeStep === 0 && rejectedPhoto) || (activeStep === 1 && analysis === "unclear")) &&
-          <div className="cc-photo-warning" role="alert">
-            <TriangleAlert aria-hidden="true" size={24}/>
-            <div><strong>{analysis === "unrelated" ? "No civic issue was detected" : "The photo is unclear"}</strong>
-              <p>{rejectedPhoto ? "Upload another photo or use Live Camera to show the issue." : "Try a clearer photo or enter the details manually."}</p>
-            </div>
-            <button type="button" onClick={() => input.current?.click()}>Replace Photo</button>
-          </div>}
         {error && <p className="cc-error" role="alert">{error}</p>}
-        {activeStep === 0 && <>
-          <div className={"cc-viewfinder " + phase} onDragOver={event => event.preventDefault()}
+        {activeStep === 0 && (analysis === "running" || rejectedPhoto) &&
+          <div className={"cc-viewfinder cc-loader" + (rejectedPhoto ? " rejected" : "")} role={rejectedPhoto ? "alert" : "status"}>
+            <ScanIllustration/>
+            <strong>{rejectedPhoto ? "REJECTED" : "Scanning photo…"}</strong>
+            {rejectedPhoto && <span>{reason}</span>}
+          </div>}
+        {activeStep === 0 && analysis !== "running" && !rejectedPhoto && <>
+          <div className="cc-viewfinder" onDragOver={event => event.preventDefault()}
             onDrop={event => { event.preventDefault(); void stage(event.dataTransfer.files[0]); }}>
             {camera === "live" ? <video ref={video} autoPlay playsInline muted aria-label="Live camera preview"/>
-              : photo ? <img src={photo.url} alt="Staged civic issue"/> : <div className="cc-drop"><Upload size={28}/><strong>Drop a photo here</strong><span>JPEG, PNG or WebP · up to 5 MiB</span></div>}
-            {photo && camera === "off" && <><span className="cc-brackets" aria-hidden="true"/><span className="cc-exposure" aria-hidden="true"/>
-              {captureFillPct === 100 && !rejectedPhoto && <span className="cc-verified"><Check size={15}/> Frame Verified</span>}</>}
+              : photo ? <img src={photo.url} alt="Staged civic issue"/> : <div className="cc-drop"><Upload size={30}/><strong>Drop a photo here</strong><span>Choose a clear photo of the issue.</span></div>}
           </div>
           <div className="cc-actions">
             {!rejectedPhoto && <button type="button" disabled={Boolean(receipt)} onClick={() => input.current?.click()}><Upload size={16}/> {photo ? "Replace Photo" : "Choose File"}</button>}
@@ -380,11 +392,6 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
             {photo && !receipt && <button type="button" className="cc-secondary" onClick={reset}>Clear Photo</button>}
           </div>
           {cameraNotice && <p role="status">{cameraNotice}</p>}
-          <progress aria-label="Capture verification" value={captureFillPct} max={100}/>
-          <dl className="cc-metadata"><div><dt>FILE</dt><dd>{photo?.file.name ?? "None staged"}</dd></div>
-            <div><dt>GPS</dt><dd>Bhopal, MP · {coordinates(photo?.tags ?? {}) || "No coordinates embedded"}</dd></div>
-            <div><dt>EXIF TIME</dt><dd>{photo?.tags.time || "Unavailable"}</dd></div></dl>
-          <button type="button" className="cc-next" disabled={rejectedPhoto} onClick={submitPhoto}>Submit Photo</button>
         </>}
         {activeStep === 1 && <form onSubmit={submitAnalysis}><div className="cc-analysis">
           <section className="cc-card"><h2>Evidence Inspector</h2>
@@ -395,12 +402,6 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
               <button type="button" className="cc-secondary" onClick={()=>void fetchLocation()}>Fetch Location Again</button></div>}
           </section>
           <section className="cc-card"><h2>AI / Citizen Diff</h2>
-            {requireAiConsent&&analyzeImage&&analysis==="idle"&&!receipt&&
-              <button type="button" className="cc-secondary" onClick={runAnalysis}>Allow Google Gemini to process this photo</button>}
-            {analyzeImage&&analysis==="error"&&!receipt&&
-              <button type="button" className="cc-secondary" onClick={runAnalysis}>Retry filling report details</button>}
-            {analysis==="running"&&<p role="status">Preparing report details…</p>}
-            {(!analyzeImage || analysis==="error")&&<p role="status">Automatic analysis is unavailable. You can enter the details manually.</p>}
             <div className="cc-diffhead"><span>Field</span><span>AI default</span><span>Citizen entry</span></div>
             {groups.map(([label, keys], index) => {
               const changed = keys.some(key => draft[key] !== defaults[key]);
@@ -414,7 +415,7 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
             })}
           </section>
         </div><button className="cc-next" type="submit" disabled={analysis === "running"}>Submit Analysis</button></form>}
-        {activeStep === 2 && <form className={"cc-card " + (dispatching ? "cc-docket-tear" : "")} onSubmit={dispatch}>
+        {activeStep === 2 && <form className={"cc-card cc-review " + (dispatching ? "cc-docket-tear" : "")} onSubmit={dispatch}>
           <div className="cc-split"><h2>Dispatch Docket</h2><button type="button" className="cc-secondary" disabled={dispatching||partialSave} onClick={() => go(1)}>Edit in 02</button></div>
           <progress aria-label="Dispatch authorization" value={authorized ? 100 : 0} max={100}/>
           <dl className="cc-metadata"><div><dt>DEPARTMENT</dt><dd>{submitReport?"Pending review":"Municipal Drainage & Sewage Division"}</dd></div>
@@ -471,17 +472,24 @@ const css = `
 .cc-main { min-width:0;padding:30px clamp(14px,4vw,48px) }
 .cc-actions { flex-wrap:wrap;margin:12px 0 }
 .cc-next { margin-top:16px }
-.cc-viewfinder { position:relative;isolation:isolate;display:grid;place-items:center;min-height:220px;height:min(48vh,420px);overflow:hidden;background:#edeae4;border:1px dashed #a49c91 }
+.cp-main .cc-app .cc-viewfinder,.cc-viewfinder { position:relative;isolation:isolate;display:grid;place-items:center;min-height:240px;height:min(48vh,420px);overflow:hidden;background:#fff;border:1px solid #cbd5e1;border-radius:12px }
+.cc-loader { align-content:center;gap:8px;text-align:center;padding:12px;color:#075985 }
+.cc-loader.rejected,.cc-loader.rejected .cc-scan { color:#DC2626 }
+.cc-loader.rejected .cc-ray { animation-duration:2.4s }
+.cc-loader span { font-size:.9rem }
 .cc-viewfinder :is(img,video) { width:100%;height:100%;object-fit:contain;min-height:0 }
 .cc-drop { display:grid;justify-items:center;gap:7px;color:var(--muted) }
-.cc-verified { position:absolute;right:12px;bottom:12px;background:var(--green);color:white;padding:5px 9px }
-.cc-brackets,.cc-exposure { position:absolute;pointer-events:none;opacity:0 }
-.cc-brackets { inset:14%;background:linear-gradient(var(--green),var(--green)) top left/24px 2px,linear-gradient(var(--green),var(--green)) top left/2px 24px,linear-gradient(var(--green),var(--green)) top right/24px 2px,linear-gradient(var(--green),var(--green)) top right/2px 24px,linear-gradient(var(--green),var(--green)) bottom left/24px 2px,linear-gradient(var(--green),var(--green)) bottom left/2px 24px,linear-gradient(var(--green),var(--green)) bottom right/24px 2px,linear-gradient(var(--green),var(--green)) bottom right/2px 24px;background-repeat:no-repeat }
-.cc-exposure { inset:-55%;background:linear-gradient(124deg,transparent 43%,white 50%,transparent 58%) }
-.cc-focus-lock .cc-brackets { animation:cc-focus .19s ease both }
-.cc-flash-sweep .cc-exposure { animation:cc-flash .19s ease both }
-.cc-photo-stamp img,.cc-wax-press { animation:cc-stamp .32s ease both }
-.cc-spring-detent .cc-verified,.cc-pulse { animation:cc-detent .39s ease both }
+.cc-scan { width:clamp(144px,27vh,245px);text-anchor:middle;font:bold 11px system-ui;color:#047857 }
+.cc-corners { transform-origin:center;animation:scan-lock 6.45s ease-in-out infinite }
+.cc-ray { filter:drop-shadow(0 0 4px currentColor);animation:scan-ray 6.45s ease-in-out infinite }
+@keyframes scan-lock { 0%,43%,100%{transform:scale(.89)} 49%,94%{transform:scale(1)} }
+@keyframes scan-ray { 0%,50%,100%{opacity:0;transform:translateY(0)} 42%,92%{opacity:1;transform:translateY(87px)} 46%,96%{opacity:0;transform:translateY(87px)} }
+@media(prefers-reduced-motion:reduce){.cc-scan,.cc-scan *{animation:none!important}.cc-scan text[class],.cc-ray,.cc-corners{display:none}}
+.cc-app .cc-review :is(h2,dt,dd,small,label,button,.cc-metadata) { font-family:Inter,system-ui,sans-serif;letter-spacing:normal }
+.cc-app .cc-review .cc-metadata dt { font-size:.78rem;color:#475569 }
+.cc-app .cc-review .cc-metadata dd { font-size:.95rem;font-weight:600 }
+.cc-wax-press { animation:cc-stamp .32s ease both }
+.cc-pulse { animation:cc-detent .39s ease both }
 .cc-app progress { display:block;width:100%;height:8px;margin:12px 0;accent-color:var(--green) }
 .cc-metadata { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--rail);border:1px solid var(--line);overflow-wrap:anywhere }
 .cc-metadata > div { padding:10px;border-right:1px solid var(--line) }
@@ -512,11 +520,6 @@ const css = `
 .cc-app .cc-authorize { display:flex;align-items:center;gap:8px;margin:14px 0 }
 .cc-app .cc-error { padding:8px 10px;margin:9px 0;color:#842b20;border:1px solid #dbb4a9;background:#fff1ec }
 .cc-app h1 { scroll-margin-top:110px }
-.cc-photo-warning { display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;margin-bottom:18px;background:#fff1f0;color:#991b1b;border:1px solid #fca5a5;border-left:5px solid #b91c1c;border-radius:12px }
-.cc-photo-warning div { flex:1 1 230px }
-.cc-photo-warning strong { font-size:1.12rem }
-.cc-photo-warning p { font-size:.92rem;margin-top:4px }
-.cc-photo-warning button { background:#b91c1c;border-color:#b91c1c;font-weight:700 }
 .cc-docket-tear { animation:cc-tear .42s ease both }
 .cc-receipthead { border-bottom:1px solid var(--line);padding-bottom:12px }
 .cc-seal { display:grid;place-items:center;width:56px;height:56px;border-radius:50%;border:3px double var(--green);background:var(--wash);color:var(--green);flex-shrink:0 }
@@ -524,8 +527,6 @@ const css = `
 .cc-receiptgrid:has([data-map-state="ready"]) { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .cc-map-section[data-map-state="loading"] { position:absolute;width:min(100%,440px);visibility:hidden;pointer-events:none }
 .cc-map { isolation:isolate;width:100%;height:280px;border:1px solid var(--line);margin:8px 0 }
-@keyframes cc-focus { from{opacity:0;transform:scale(1.15)}to{opacity:1} }
-@keyframes cc-flash { from{opacity:0;transform:translateX(-45%)}50%{opacity:.72}to{opacity:0;transform:translateX(45%)} }
 @keyframes cc-stamp { from{opacity:.55;transform:scale(1.08)}to{opacity:1} }
 @keyframes cc-detent { 0%{transform:scale(.78)}52%{transform:scale(1.08)}78%{transform:scale(.98)}100%{transform:scale(1)} }
 @keyframes cc-row { from{opacity:0;transform:translateY(5px)}to{opacity:1} }

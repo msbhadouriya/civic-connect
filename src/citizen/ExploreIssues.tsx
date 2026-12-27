@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUp, LayoutGrid, Map as MapIcon, MapPin, Plus, Search } from "lucide-react";
 import EvidencePhoto from "./EvidencePhoto";
+import PersonalCard, { SummaryStrip } from "./PersonalCard";
 import { getSupabaseClient } from "../lib/supabase";
 import type { Database } from "../lib/database.types";
 import { api, errorMessage } from "./api";
@@ -106,6 +107,7 @@ export default function ExploreIssues({ owner, scope, owned, ownedLoading }: {
   }
 
   const mine=scope==="mine";
+  const [visible,setVisible]=useState(4);
   const ownIds = new Set(owned.filter(report => report.owner === owner).map(report => report.id));
   const issues: Issue[]=mine ? owned.map(report=>{
     const current=Object.keys(labels).find(key=>labels[key as PublicRow["status"]]===report.status) as PublicRow["status"]|undefined;
@@ -134,9 +136,9 @@ export default function ExploreIssues({ owner, scope, owned, ownedLoading }: {
   });
   const mapped = filtered.filter(issue => issue.mapped);
 
-  return <section className="explore-issues" aria-labelledby="explore-title">
+  return <section className={mine?"explore-issues mine-page":"explore-issues"} aria-labelledby="explore-title">
     <header className="explore-header">
-      <div><h1 id="explore-title">Explore Issues</h1><p>{mine?"Review your submitted complaints and follow their progress.":"Browse reviewed public reports and see where issues are being reported in Bhopal."}</p></div>
+      <div><h1 id="explore-title">{mine?"My Complaints":"Explore Issues"}</h1><p>{mine?"Review your submitted complaints and follow their progress.":"Browse reviewed public reports and see where issues are being reported in Bhopal."}</p></div>
       <div className="explore-actions">
         <a className="explore-primary" href="#/citizen/report"><Plus size={18} aria-hidden="true"/> Report an Issue</a>
         <div className="explore-toggle" role="group" aria-label="Issue view">
@@ -175,19 +177,20 @@ export default function ExploreIssues({ owner, scope, owned, ownedLoading }: {
       </div>
     </section>
 
-    <section className="explore-map-strip" aria-labelledby="explore-map-title">
+    {mine ? <SummaryStrip reports={filtered.map(issue=>issue.owned!)} /> : <section className="explore-map-strip" aria-labelledby="explore-map-title">
       <span className="explore-map-icon"><MapIcon size={24} aria-hidden="true"/></span>
       <div><h2 id="explore-map-title"><i className="explore-pulse" aria-hidden="true"/> Interactive Civic Issue Map</h2>
         <p>{loadError&&!issues.length ? "Report counts unavailable" : pending&&!issues.length ? "Loading reports…" :
           <><strong>{filtered.length}</strong> shown · <strong>{mapped.length}</strong> on the map</>}</p>
       </div>
       <a href="#/citizen/map">Open Full Map <ArrowRight size={16} aria-hidden="true"/></a>
-    </section>
+    </section>}
 
     {loadError&&<div className="explore-empty" role="alert"><p>{loadError}</p><button type="button" onClick={()=>retry(value=>value+1)}>Retry</button></div>}
     {actionError&&<p className="explore-feedback" role="alert">{actionError}</p>}
     {view==="map" ? <IssueMap reports={mapped.map(issue=>issue.owned??mapReport(issue))} embedded/> :
-      filtered.length ? <div className="explore-grid">{filtered.map(issue=>{
+      filtered.length ? <div className="explore-grid">{filtered.slice(0,mine?visible:undefined).map(issue=>{
+        if(mine && issue.owned) return <PersonalCard key={issue.owned.id} item={issue.owned}/>;
         const { row }=issue;
         const firstSentence=row.summary.match(/^.{1,100}?[.!?](?=\s|$)/)?.[0] ?? row.summary.slice(0,100);
         const title=firstSentence.length<row.summary.length && !/[.!?]$/.test(firstSentence) ? firstSentence+"…" : firstSentence;
@@ -220,6 +223,7 @@ export default function ExploreIssues({ owner, scope, owned, ownedLoading }: {
       })}</div> : !loadError&&<div className="explore-empty" role="status">
         {pending?"Loading reports…":issues.length?"No reports match these filters.":mine?"You haven’t submitted a complaint yet.":"No reviewed public reports are available yet."}
       </div>}
+    {mine&&view==="grid"&&filtered.length>visible&&<button className="explore-more" onClick={()=>setVisible(value=>value+4)}>Load more complaints</button>}
     {!mine&&hasMore&&!loadError&&<button className="explore-more" type="button" disabled={loading}
       onClick={()=>setOffset(value=>value+perPage)}>{loading?"Loading…":"Load More Reports"}</button>}
   </section>;

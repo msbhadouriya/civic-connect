@@ -1,7 +1,5 @@
-﻿import { useLayoutEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Check, Sun } from "lucide-react";
+import { Check } from "lucide-react";
+import intro from "../assets/how-it-works-intro.png";
 import phone01 from "../assets/how-it-works-phone-01.png";
 import phone02 from "../assets/how-it-works-phone-02.png";
 import phone03 from "../assets/how-it-works-phone-03.png";
@@ -9,7 +7,7 @@ import phone04 from "../assets/how-it-works-phone-04.png";
 import phone05 from "../assets/how-it-works-phone-05.png";
 import "./HowItWorks.css";
 
-gsap.registerPlugin(ScrollTrigger);
+
 
 const steps = [
   {
@@ -63,42 +61,9 @@ type Step = (typeof steps)[number];
 const number = (index: number) => String(index + 1).padStart(2, "0");
 const lastStep = steps.length - 1;
 
-function ProgressTimeline({ active, onSelect }: { active: number; onSelect: (index: number) => void }) {
-  return (
-    <div className="hiw-timeline" role="group" aria-label="How It Works steps">
-      <div className="hiw-rail" aria-hidden="true">
-        <div className="hiw-fill" />
-        <Sun className="hiw-indicator" size={24} />
-      </div>
-      {steps.map(({ label }, index) => (
-        <button
-          key={label}
-          type="button"
-          aria-label={`Step ${number(index)}: ${label}`}
-          aria-current={active === index ? "step" : undefined}
-          data-complete={index < active}
-          onClick={() => onSelect(index)}
-          onKeyDown={(event) => {
-            const next = { ArrowUp: index - 1, ArrowLeft: index - 1, ArrowDown: index + 1, ArrowRight: index + 1, Home: 0, End: lastStep }[event.key];
-            if (next === undefined) return;
-            event.preventDefault();
-            const bounded = Math.max(0, Math.min(lastStep, next));
-            event.currentTarget.parentElement?.querySelectorAll("button")[bounded]?.focus({ preventScroll: true });
-            onSelect(bounded);
-          }}
-        >
-          <span className="hiw-dot" aria-hidden="true">{index < active && <Check size={12} />}</span>
-          <span className="hiw-digit">{number(index)}</span>
-          {active === index && <span className="hiw-active-label" aria-hidden="true">{label}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function StepContent({ active, step }: { active: number; step: Step }) {
   return (
-    <div className="hiw-copy hiw-enter" data-step={active + 1}>
+    <div className="hiw-copy" data-step={active + 1}>
       <p className="hiw-step">STEP {number(active)} / 05</p>
       <h3>
         {step.heading.map((line, index) => (
@@ -126,7 +91,7 @@ function FloatingInfoCard({ side, text, success }: { side: "left" | "right"; tex
 
 function PhonePreview({ active, step }: { active: number; step: Step }) {
   return (
-    <div className="hiw-preview hiw-enter" data-step={active + 1}>
+    <div className="hiw-preview" data-step={active + 1}>
       <span className="hiw-connector hiw-connector-left" aria-hidden="true" />
       <span className="hiw-connector hiw-connector-right" aria-hidden="true" />
       <img className="hiw-phone" src={step.phone} alt={step.alt} width={286} height={582} />
@@ -137,80 +102,19 @@ function PhonePreview({ active, step }: { active: number; step: Step }) {
 }
 
 export default function HowItWorks() {
-  const track = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const trigger = useRef<ScrollTrigger | null>(null);
-  const active = useRef(0);
-  const [step, setStep] = useState(0);
-
-  useLayoutEffect(() => {
-    for (const { phone } of steps) {
-      const image = new Image();
-      image.src = phone;
-      void image.decode().catch(() => {});
-    }
-
-    const layout = stage.current!;
-    const media = gsap.matchMedia();
-    media.add("(min-width: 768px) and (min-height: 630px) and (prefers-reduced-motion: no-preference)", () => {
-      const progress = { value: 0 };
-      const animation = gsap.to(progress, {
-        value: 1,
-        ease: "none",
-        onUpdate() {
-          const position = progress.value * steps.length;
-          const next = Math.min(lastStep, Math.floor(position));
-          const phase = position - next;
-          const fadeIn = next === 0 ? 1 : phase / 0.15;
-          const fadeOut = next === lastStep ? 1 : (1 - phase) / 0.15;
-          const opacity = Math.min(1, fadeIn, fadeOut);
-          layout.style.setProperty("--hiw-opacity", String(opacity));
-          layout.style.setProperty("--hiw-offset", `${(fadeIn < fadeOut ? 1 : -1) * (1 - opacity) * 18}px`);
-          layout.style.setProperty("--hiw-progress", String(Math.min(1, Math.max(0, (position - 0.5) / lastStep))));
-          if (next !== active.current) {
-            active.current = next;
-            setStep(next);
-          }
-        },
-        scrollTrigger: {
-          trigger: track.current,
-          start: "top 83px",
-          end: () => "+=" + (track.current!.offsetHeight - layout.offsetHeight),
-          scrub: 0.2,
-          invalidateOnRefresh: true,
-        },
-      });
-      trigger.current = animation.scrollTrigger ?? null;
-      return () => {
-        trigger.current = null;
-        for (const property of ["--hiw-opacity", "--hiw-offset", "--hiw-progress"]) layout.style.removeProperty(property);
-      };
-    });
-    return () => media.revert();
-  }, []);
-
-  function selectStep(next: number) {
-    const scroll = trigger.current;
-    if (scroll) {
-      window.scrollTo({ top: scroll.start + (scroll.end - scroll.start) * ((next + 0.5) / steps.length), behavior: "smooth" });
-    } else {
-      active.current = next;
-      setStep(next);
-    }
-  }
-
   return (
     <section id="how-it-works" className="hiw" aria-labelledby="hiw-heading">
-      <div className="hiw-track" ref={track}>
-        <div className="hiw-stage" ref={stage}>
+      <h2 id="hiw-heading" className="sr-only">How Civic Connect Works</h2>
+      <img src={intro} width={1344} height={756} className="block h-auto w-full"
+        alt="A 5-step citizen grievance workflow from capture to verified resolution" />
+      {steps.map((step, index) => (
+        <article className="hiw-stage" key={step.label}>
           <div className="hiw-canvas">
-            <h2 id="hiw-heading" className="sr-only">How It Works</h2>
-            <ProgressTimeline active={step} onSelect={selectStep} />
-            <StepContent key={step} active={step} step={steps[step]} />
-            <PhonePreview key={steps[step].phone} active={step} step={steps[step]} />
+            <StepContent active={index} step={step} />
+            <PhonePreview active={index} step={step} />
           </div>
-        </div>
-      </div>
+        </article>
+      ))}
     </section>
   );
 }

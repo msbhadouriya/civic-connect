@@ -44,6 +44,8 @@ function completeCallback(): Promise<Callback> {
   const url = new URL(location.href);
   const mode = url.searchParams.get("auth_callback");
   const code = url.searchParams.get("code");
+  // Preserve the SDK's request identifier before scrubbing the callback URL.
+  const flowId = url.searchParams.get("sb_flow_id");
   const tokenHash = url.searchParams.get("token_hash");
   const hashError = new URLSearchParams(url.hash.slice(1)).has("error");
   if (!mode && !code && !tokenHash && !url.searchParams.has("error") && !hashError) return Promise.resolve({session:null,error:"",recovery:false});
@@ -58,11 +60,17 @@ function completeCallback(): Promise<Callback> {
       if (!code && (!tokenHash || mode === "google")) throw new Error("Missing callback credential");
       const {data,error} = tokenHash && mode !== "google"
         ? await auth.verifyOtp({token_hash:tokenHash,type:mode==="recovery"?"recovery":"email"})
-        : await auth.exchangeCodeForSession(code!);
+        : await auth.exchangeCodeForSession(code!, flowId === null ? undefined : { flowId });
+      if (error && mode === "recovery") {
+        const message = error.name === "AuthPKCECodeVerifierMissingError"
+          ? "Open the reset email in the same browser profile where you requested it. If you cleared browser data, request a new link."
+          : "The reset link could not be verified. Request a new link and open the latest email in this browser.";
+        return {session:null,error:message,recovery:false};
+      }
       if(error || !data.session?.user.email_confirmed_at) throw new Error("Invalid session");
       const recovery = tokenHash ? mode === "recovery" : "redirectType" in data && data.redirectType === "recovery";
-      if(recovery) rememberRecovery(data.session.user.id);
       if(recovery !== (mode==="recovery")) throw new Error("Unexpected callback type");
+      if(recovery) rememberRecovery(data.session.user.id);
       return {session:data.session,error:"",recovery};
     } catch {
       return {session:null,error:"This sign-in or email link could not be completed. Sign in again or request a fresh link.",recovery:false};

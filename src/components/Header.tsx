@@ -1,5 +1,5 @@
-﻿import { useState } from "react";
-import { Bell, Menu, X } from "lucide-react";
+import { useState } from "react";
+import { Bell, ChevronDown, Menu, X } from "lucide-react";
 import emblem from "../assets/civic-connect-emblem.png";
 import { Avatar } from "../citizen/Avatar";
 import { cn } from "../utils/cn";
@@ -16,6 +16,8 @@ export default function Header({ route, name, avatar, unread }: {
   route: string; name?: string; avatar?: string; unread: number;
 }) {
   const [open, setOpen] = useState(false);
+
+  const firstName = name?.trim().split(/\s+/)[0].split("@")[0].toUpperCase();
   const active = route === "about" ? "#about" : route.startsWith("/citizen/explore") ? exploreDestination :
     route.startsWith("/citizen/") ? "#" + route : "#/home";
   function navigation(mobile: boolean) {
@@ -23,29 +25,30 @@ export default function Header({ route, name, avatar, unread }: {
       setOpen(false);
       if (href === "#/home" && location.hash === href) window.scrollTo({ top: 0, behavior: "smooth" });
     }} aria-current={active === href ? "page" : undefined}
-      className={cn("rounded-[10px] text-base font-medium transition-colors", mobile ? "px-4 py-3" : "px-4 py-[11px]",
-        active === href ? "bg-gray-100 text-[#F97316]" : "text-[#374151] hover:text-[#1E3A6E]")}>{label}</a>);
+      className={cn("civic-link rounded-xl text-base font-semibold transition-colors", mobile ? "px-4 py-3" : "px-5 py-3",
+        active === href ? "bg-[#fff5ee] text-[#d84b04]" : "text-[#374151] hover:text-[#1E3A6E]")}>{label}</a>);
   }
-  return <header className="sticky top-0 z-50 w-full bg-white">
-    <div className="mx-auto flex min-h-[83px] max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-6 xl:px-8">
+  return <header className="civic-header sticky top-0 z-50 w-full bg-white">
+    <div className="civic-bar mx-auto flex min-h-[76px] max-w-[1640px] xl:min-h-[102px] items-center justify-between gap-2 px-4 sm:px-6 xl:px-8">
       <a href="#/home" className="flex min-w-0 items-center gap-2 sm:gap-4">
-        <img src={emblem} alt="" className="h-[45px] w-[40px] shrink-0 object-contain sm:h-[56px] sm:w-[50px]" />
+        <img src={emblem} alt="" className="h-[45px] w-[40px] shrink-0 object-contain sm:h-[48px] sm:w-[48px]" />
         <span className="flex min-w-0 flex-col">
-          <span className="text-[18px] font-bold leading-[1.1] text-[#1E3A6E] sm:text-[26px]">Civic Connect</span>
-          <span className="mt-1 hidden text-xs leading-tight text-gray-500 min-[400px]:block sm:text-sm">Citizen Grievance Tracking Platform</span>
+          <span className="civic-wordmark text-[17px] font-extrabold leading-[1.1] tracking-tight text-[#0c305f] sm:text-[28px]">Civic Connect</span>
+          <span className="mt-1 hidden text-xs leading-tight text-gray-500 min-[600px]:block sm:text-sm">Citizen Grievance Tracking Platform</span>
         </span>
       </a>
-      <nav className="hidden items-center gap-1 xl:flex" aria-label="Main navigation">{navigation(false)}</nav>
-      <div className="flex shrink-0 items-center gap-1 text-[#1E3A6E] sm:gap-2">
-        {name ? <><a className="relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"
+      <nav className="hidden items-center gap-2 xl:flex" aria-label="Main navigation">{navigation(false)}</nav>
+      <div className="flex shrink-0 items-center gap-1 text-[#1E3A6E] sm:gap-4">
+        {name ? <><a className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-50 sm:h-[52px] sm:w-[52px]"
           href="#/citizen/notifications" aria-current={route==="/citizen/notifications"?"page":undefined}
           aria-label={unread ? "Notifications, " + unread + " unread" : "Notifications"} onClick={() => setOpen(false)}>
-          <Bell size={21} aria-hidden="true" />
-          {unread>0 && <i className="absolute right-2 top-2 h-2 w-2 rounded-full bg-orange-500" aria-hidden="true" />}
+          <Bell size={24} aria-hidden="true" />
+          {unread>0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-orange-500 px-1 text-center text-xs font-bold leading-5 text-white ring-2 ring-white" aria-hidden="true">{unread>99?"99+":unread}</span>}
         </a>
-        <a className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-gray-100"
+        <a className="civic-profile flex min-h-10 max-w-[26vw] items-center justify-center gap-3 rounded-full border border-slate-200 px-2 text-xs font-bold tracking-wider hover:bg-slate-50 sm:min-h-[54px] sm:pr-4 sm:text-base"
           href="#/citizen/profile" aria-label="Profile" aria-current={route==="/citizen/profile"?"page":undefined} onClick={() => setOpen(false)}>
-          <Avatar name={name} source={avatar} />
+          <span className="civic-initial relative hidden shrink-0 sm:block"><Avatar name={firstName?.slice(0,1) || "C"} source={avatar} /></span>
+          <span className="break-all">{firstName}</span><ChevronDown size={17} className="hidden shrink-0 text-slate-500 sm:block" aria-hidden="true"/>
         </a></> : <a href="#/sign-in" onClick={()=>setOpen(false)}
           className="rounded-full bg-[#c2410c] px-4 py-2 font-semibold text-white hover:bg-[#9a3412]">Login</a>}
         <button type="button" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(value => !value)}

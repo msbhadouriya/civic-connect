@@ -22,6 +22,8 @@ export function getSupabaseClient(): SupabaseClient<Database> {
   client = createClient<Database>(url, key, {
     auth: {
       flowType: "pkce",
+      // Only the configured development Site URL accepts extra callback parameters.
+      experimental: { appendPkceFlowIdToRedirects: location.origin === "http://127.0.0.1:5173" },
       autoRefreshToken: true,
       detectSessionInUrl: false,
       persistSession: true,

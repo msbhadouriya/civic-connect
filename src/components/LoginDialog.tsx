@@ -7,6 +7,7 @@ import { getSupabaseClient, googleSignInAvailable } from "../lib/supabase";
 import "./LoginDialog.css";
 
 export type AuthMode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
+const otpEnabled = import.meta.env.VITE_PASSWORD_RESET_OTP === "true";
 
 export default function LoginDialog({ dialogRef, mode, onDismiss, required = false }: {
   dialogRef: RefObject<HTMLDialogElement | null>; mode: AuthMode; onDismiss: () => void; required?: boolean;
@@ -21,6 +22,24 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
   const signup=mode==="sign-up";
   const reset=mode==="reset-password";
   const forgot=mode==="forgot-password";
+  const [recoveryEmail,setRecoveryEmail]=useState("");
+  const [cooldown,setCooldown]=useState(0);
+  const verifying=forgot && Boolean(recoveryEmail);
+  useEffect(()=>{
+    if(!cooldown)return;
+    const tick=window.setTimeout(()=>setCooldown(value=>value-1),1000);
+    return ()=>window.clearTimeout(tick);
+  },[cooldown]);
+
+  async function sendCode(email:string){
+    const {error}=await getSupabaseClient().auth.resetPasswordForEmail(email,{redirectTo:callbackUrl("recovery")});
+    if(error)throw error;
+    setRecoveryEmail(email);
+    setCooldown(60);
+    setMessage(otpEnabled
+      ? "If this account exists, check your inbox for the latest reset code."
+      : "If this account exists, check your inbox for the reset link. Open it in this browser.");
+  }
 
   useEffect(()=>{dialogRef.current?.querySelector<HTMLInputElement>("form input")?.focus();},[mode,dialogRef]);
 
@@ -43,9 +62,16 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
     void run(async()=>{
       const {auth}=getSupabaseClient();
       if(forgot){
-        const {error}=await auth.resetPasswordForEmail(email,{redirectTo:callbackUrl("recovery")});
+        if(!verifying)return sendCode(email);
+        const token=String(form.get("otp")??"").trim();
+        if(!/^\d{8}$/.test(token)){setError("Enter all 8 digits.");return;}
+        const {data,error}=await auth.verifyOtp({email:recoveryEmail,token,type:"recovery"});
+        if(error?.code==="otp_expired" || error?.status===403){
+          setError("This code is invalid or expired. Check the latest email or request another code.");
+          return;
+        }
         if(error)throw error;
-        setMessage("If an account exists, check your inbox for a reset link. Open it in this browser.");
+        if(!data.session)setError("Verification failed. Request another code.");
         return;
       }
       if(signup || reset){
@@ -76,7 +102,7 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
     });
   }
 
-  const title=signup?"Create Account":reset?"Set New Password":forgot?"Reset Password":"Sign In";
+  const title=signup?"Create Account":reset?"Set New Password":verifying&&otpEnabled?"Verify Reset Code":forgot?"Reset Password":"Sign In";
   const linkError=!submitted?callbackError:"";
   return <dialog ref={dialogRef} className="citizen-login" aria-labelledby="login-title" onClose={onDismiss}
     onCancel={event=>{if(required)event.preventDefault();}}>
@@ -89,9 +115,20 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
       </div>
       <div className="citizen-login-card">
         <h2 id="login-title">{title}</h2>
-        {reset&&(!recovery||message)?<div className="citizen-login-actions">
-          {!message&&!linkError&&<p role="alert">Request a fresh password reset link to continue.</p>}
-          <a href={message?"#/sign-in":"#/forgot-password"}>{message?"Return to Sign In":"Request a New Link"}</a>
+        {verifying&&!otpEnabled?<div className="citizen-login-actions"><a href="#/sign-in">Return to Sign In</a></div>
+        :verifying?<form onSubmit={submit}>
+          <label className="break-all" htmlFor="reset-code">8-digit code for {recoveryEmail}</label>
+          <input id="reset-code" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" maxLength={8} required autoFocus />
+          <button className="citizen-login-submit" disabled={busy} type="submit">{busy?"Please wait…":"Verify Code"}</button>
+          <button className="citizen-login-google" type="button" disabled={busy||cooldown>0}
+            onClick={()=>{setMessage("");void run(()=>sendCode(recoveryEmail));}}>
+            {cooldown ? "Resend code in "+cooldown+"s" : "Resend Code"}
+          </button>
+          <button type="button" disabled={busy} onClick={()=>{setRecoveryEmail("");setMessage("");setError("");}}>Change email</button>
+        </form>:reset&&(!recovery||message)?<div className="citizen-login-actions">
+          {!message&&!linkError&&<p role="alert">Request a new password reset to continue.</p>}
+          <a href={message?"#/sign-in":"#/forgot-password"}>{message?"Return to Sign In":otpEnabled?"Request a New Code":"Request a New Link"}</a>
         </div>:<form onSubmit={submit}>
           {signup&&<><label htmlFor="login-name">Full name</label><input id="login-name" name="name" autoComplete="name" maxLength={120} required/></>}
           {!reset&&<><label htmlFor="login-email">Email</label><input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required/></>}
@@ -106,7 +143,7 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
           {(signup||reset)&&<><p className="citizen-login-demo">{passwordHint}</p><label htmlFor="login-confirm">Confirm password</label><input id="login-confirm" name="confirm" type={visible?"text":"password"} autoComplete="new-password" required/></>}
           {signup&&<label className="citizen-login-agreement"><input type="checkbox" required/> I agree to the terms and privacy notice.</label>}
           {!signup&&!forgot&&!reset&&<p className="citizen-login-options"><a href="#/forgot-password">Forgot password?</a></p>}
-          <button className="citizen-login-submit" type="submit" disabled={busy}>{busy?"Please wait…":signup?"Create Account":reset?"Update Password":forgot?"Send Reset Link":"Continue"} <ArrowRight size={18} aria-hidden="true"/></button>
+          <button className="citizen-login-submit" type="submit" disabled={busy}>{busy?"Please wait…":signup?"Create Account":reset?"Update Password":forgot?(otpEnabled?"Send Reset Code":"Send Reset Link"):"Continue"} <ArrowRight size={18} aria-hidden="true"/></button>
           {!signup&&!forgot&&!reset&&<button className="citizen-login-google" type="button" disabled={busy} onClick={()=>void run(async()=>{
             if(!await googleSignInAvailable()){
               setError("Google sign-in is currently unavailable. Use email and password.");

@@ -13,6 +13,7 @@ type LedgerDraft = {
 
 type RequestOptions = { signal: AbortSignal };
 type LedgerAdvice = {
+  unavailable?: boolean;
   issueDetected?: boolean | null;
   titleSuggestion?: string | null;
   descriptionSuggestion?: string | null;

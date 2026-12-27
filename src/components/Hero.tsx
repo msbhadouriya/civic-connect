@@ -20,9 +20,6 @@ export default function Hero({ onReport }: { onReport: () => void }) {
         }}
       />
 
-      {/* Orange top line */}
-      <div className="absolute inset-x-0 top-0 h-[3px] bg-[#F97316]" />
-
       {/* Content */}
       <div className="px-4 pb-24 pt-16 sm:px-8 sm:pb-28 sm:pt-20 lg:px-24 lg:pb-[130px] lg:pt-[129px]">
         <div className="max-w-[760px]">

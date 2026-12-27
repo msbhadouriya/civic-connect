@@ -1,7 +1,64 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Lora", Georgia, serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+}
+
+@font-face {
+  font-family: "Lora";
+  src: url("@fontsource-variable/lora/files/lora-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lora";
+  src: url("@fontsource-variable/lora/files/lora-latin-wght-italic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("@fontsource-variable/playfair-display/files/playfair-display-latin-wght-italic.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+body, #root { font-family: var(--font-sans); }
+/* Keep the page-specific sizes and weights while sharing the typefaces. */
+#root * { font-family: inherit; }
+#root :is(h1,h2,h3,h4,h5,h6,.civic-wordmark,.citizen-login-brand,.footer-brand strong,.ad-brand strong) {
+  font-family: var(--font-serif);
+}
+#root :is(button,input,select,textarea,nav) { font-family: var(--font-sans); }
+.civic-header { border-bottom: 2px solid #ffe1cd; }
+.civic-link { position: relative; border: 1px solid transparent; }
+.civic-link[aria-current] { border-color:#ffdac3; }
+.civic-link[aria-current]::after {
+  content:""; position:absolute; bottom:-2px; left:16%; right:16%; height:3px;
+  border-radius:6px; background:#ff7115; box-shadow:0 2px 7px #ff711545;
+}
+.civic-initial .cp-avatar {
+  display:grid; place-items:center; width:40px; height:40px; overflow:hidden;
+  border-radius:50%; background:#103a70; color:white; font-size:18px;
+}
+.civic-initial img { width:100%; height:100%; object-fit:cover; }
+.civic-initial::after {
+  content:""; position:absolute; bottom:-1px; right:-1px; width:12px; height:12px;
+  border:2px solid white; border-radius:50%; background:#10b981;
+}
+@media (min-width:1280px) {
+  .civic-header .civic-bar { display:grid; grid-template-columns:1fr auto 1fr; }
+  .civic-bar > div { justify-self:end; }
+  .civic-link { font-size:18px; }
 }
 
 html {
