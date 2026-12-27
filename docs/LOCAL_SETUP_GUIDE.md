@@ -11,14 +11,14 @@ git clone https://github.com/msbhadouriya/civic-connect.git
 Set-Location -LiteralPath .\civic-connect
 node --version
 npm.cmd --version
-npm.cmd ci
+npm.cmd install
 ```
 
 Cloning requires repository access. If you already extracted a source archive, skip the first two commands. Both package directories have lockfiles. Stop local servers before reinstalling dependencies in an existing checkout.
 
 ## 2. Prepare local settings
 
-For the shared project, the tracked frontend settings are sufficient for the base development server. For private uploads and analysis, create the ignored backend file once.
+For the shared project, the tracked frontend settings are sufficient for the base development server. The first launch creates the ignored backend file. To configure it before launching, run the following once.
 
 ```powershell
 if (!(Test-Path -LiteralPath server/.env)) { Copy-Item -LiteralPath server/.env.example -Destination server/.env }
@@ -32,7 +32,7 @@ if (!(Test-Path -LiteralPath server/.env)) { Copy-Item -LiteralPath server/.env.
 | Optional image analysis | Automatic report scanning requires these settings. For approved analysis, configure `GEMINI_MODEL` and `GEMINI_API_KEY` on the server, set `AI_ENABLED=true` and set `AI_DATA_HANDLING_APPROVED=true` only after processing is authorized. |
 | Automatic analysis | `AI_LOCAL_AUTOMATIC_ANALYSIS=true` applies only in development with approved analysis. The automatic scan cannot advance without approval. Keep `AI_LIVE_TEST_ENABLED=false` during normal use. Live model calls may consume quota. |
 
-All `VITE_` values are browser-visible. Never put privileged credentials in them. Do not paste secrets into chat, commits, presentation slides or logs. Restart both services after changing configuration.
+On another trusted machine, securely provision the authorized `server/.env` once. The current model is `gemini-3.5-flash-lite`. Private keys are never included in a clone. No database password or SMTP password is required by the application. All `VITE_` values are browser-visible. Never put privileged credentials in them. Do not paste secrets into chat, commits, presentation slides or logs. Restart both services after changing configuration.
 
 ## 3. Connect to Supabase
 
@@ -51,7 +51,7 @@ Review the target, migration SQL and recovery plan before applying changes. Use 
 
 ## 4. Start and verify
 
-Run `npm.cmd run dev` at the repository root. First launch installs missing server dependencies. After a server lockfile change, stop the servers and run `npm.cmd --prefix server ci` before restarting.
+Run `npm.cmd run dev` at the repository root. The launcher checks the backend lockfile, selects available loopback ports, and passes matching API and CORS settings to the services. Use the terminal URLs when the default ports below are occupied. OAuth redirects require an allowed Supabase origin. Use the default port 5173 for the existing redirect configuration.
 
 Open [Home](http://127.0.0.1:5173/). Check the API in a second terminal.
 

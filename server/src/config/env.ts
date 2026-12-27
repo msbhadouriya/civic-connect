@@ -74,7 +74,12 @@ export function loadConfig(): Config {
   // Explicit backend settings win. Import only the two public values for local development.
   const values = { ...local, ...process.env };
   if ((values.NODE_ENV ?? "development") === "development") {
-    const frontend = readEnv(new URL("../.env.local", serverRoot));
+    const frontend = {
+      ...readEnv(new URL("../.env.local", serverRoot)),
+      ...readEnv(new URL("../.env.development", serverRoot)),
+      ...readEnv(new URL("../.env.development.local", serverRoot)),
+      ...process.env,
+    };
     if (!values.SUPABASE_URL && !values.SUPABASE_PUBLISHABLE_KEY) {
       values.SUPABASE_URL = frontend.VITE_SUPABASE_URL;
       values.SUPABASE_PUBLISHABLE_KEY = frontend.VITE_SUPABASE_PUBLISHABLE_KEY;

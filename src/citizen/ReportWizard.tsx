@@ -45,6 +45,13 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
     if (!category || !["low", "medium", "high", "critical"].includes(report.severity)) {
       throw new Error("Choose an approved complaint category and severity.");
     }
+    if (!saved.current) {
+      const storage = await api<{ available: boolean }>("/evidence/status", { signal })
+        .catch(() => null);
+      if (!storage?.available) {
+        throw new Error("Private photo storage is unavailable. Your complaint has not been submitted. Please try again later.");
+      }
+    }
     const body = {
       title: report.title.trim(), category_id: category.id, severity: report.severity,
       description: [report.description.trim(), report.notes.trim() && "Notes: " + report.notes.trim()].filter(Boolean).join("\n\n"),

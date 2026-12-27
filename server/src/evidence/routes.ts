@@ -44,6 +44,10 @@ export function evidenceRoutes(config: Config, logger: Logger,
     handler: (_req, res) => sendError(res, new ApiError(429, "RATE_LIMIT_EXCEEDED", "Too many evidence attempts.")),
   });
 
+  router.get("/evidence/status", noStore, guard, requireCitizenRead, (_req, res) => {
+    res.json({ success: true, data: { available: Boolean(dependencies) }, requestId: res.locals.requestId });
+  });
+
   router.post(base, noStore, guard, requireCitizenMutation, uploadLimit, async (req, res) => {
     const complaint = id(req.params.id);
     const key = uploadFields(req);

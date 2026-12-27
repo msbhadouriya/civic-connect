@@ -10,6 +10,13 @@ async function main() {
   const logger = createLogger(config.LOG_LEVEL);
   const evidenceAdapter = loadTrustedEvidence(config);
   const verified = evidenceAdapter ? await evidenceAdapter.verifyBuckets() : false;
+  if (config.NODE_ENV === "development") {
+    if (!verified) console.warn("Private uploads unavailable. Check EVIDENCE_STORAGE_ENABLED, SUPABASE_EVIDENCE_SECRET_KEY and bucket access in server/.env.");
+    if (!config.GEMINI_API_KEY || !config.GEMINI_MODEL || !config.AI_ENABLED ||
+        !config.AI_DATA_HANDLING_APPROVED || !config.AI_LOCAL_AUTOMATIC_ANALYSIS) {
+      console.warn("Automatic image analysis unavailable. See docs/LOCAL_SETUP_GUIDE.md for Gemini settings and approval requirements.");
+    }
+  }
   logger.info({ evidenceStorage: verified ? "verified" : evidenceAdapter ? "probe_failed" : "disabled" },
     "evidence storage configuration");
   const server = createServer({

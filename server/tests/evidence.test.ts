@@ -67,6 +67,15 @@ function harness(dependencies?: EvidenceDependencies, status = "active", visible
     createClient: supplied => createSupabaseClient(config, async () => supplied, transport),
   } }));
 }
+test("evidence readiness requires authentication and exposes only adapter availability", async () => {
+  const path = "/api/v1/evidence/status";
+  await harness().get(path).expect(401);
+  for (const dependencies of [undefined, fixture().deps]) {
+    const result = await harness(dependencies).get(path).set("Authorization", "Bearer " + jwt).expect(200);
+    assert.deepEqual(result.body.data, { available: Boolean(dependencies) });
+    assert.match(result.headers["cache-control"], /no-store/);
+  }
+});
 test("admin evidence requires an active admin and a matching complaint photo", async () => {
   const { deps } = fixture();
   await upload(harness(deps)).expect(201);

@@ -9,11 +9,11 @@ Group 12 built Civic Connect as an independent academic prototype for reporting 
 Use Node.js 24.11 or newer within the 24.x line. From a fresh checkout run both commands in one terminal.
 
 ```sh
-npm ci
+npm install
 npm run dev
 ```
 
-The first launch installs missing server packages from the server lockfile. The command starts the API on port 5000 and Vite on port 5173. Stop both with Ctrl+C. Use `npm run dev:web` or `npm run dev:server` for a single service.
+Installation includes the backend lockfile. The launcher checks dependencies, creates an ignored `server/.env` if missing, and starts the API and Vite. It prefers ports 5000 and 5173 and prints the actual URLs when a port is busy. Open the printed frontend URL. Stop both with Ctrl+C. Use `npm run dev:web` or `npm run dev:server` for a single service.
 
 The tracked `.env.local` contains only the public Supabase URL, browser publishable key and OTP flag. Fresh clones connect to the shared project. Never add passwords or private credentials to this tracked file. The public pages also work without Supabase settings in frontend-only mode.
 
