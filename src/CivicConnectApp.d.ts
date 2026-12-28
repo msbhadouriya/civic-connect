@@ -13,6 +13,9 @@ type LedgerDraft = {
 
 type RequestOptions = { signal: AbortSignal };
 type LedgerAdvice = {
+  existingComplaintId?: string;
+  existingComplaintUrl?: string;
+  photoHash?: string;
   unavailable?: boolean;
   issueDetected?: boolean | null;
   titleSuggestion?: string | null;

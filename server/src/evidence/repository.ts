@@ -6,6 +6,7 @@ const allowedKinds = ["initial_report", "additional_evidence"] as const;
 
 function check(error: { code: string } | null, status: number) {
   if (!error) return;
+  if (error.code === "CC410") throw new ApiError(409, "PHOTO_ALREADY_REPORTED", "Choose a new photograph for this complaint.");
   if (error.code === "PGRST301" || error.code === "PGRST303" || status === 401) {
     throw new ApiError(401, "INVALID_ACCESS_TOKEN", "The access token is invalid.");
   }

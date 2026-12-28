@@ -3,6 +3,8 @@ import { ApiError } from "../middleware/errors.ts";
 import type { Listing, Submission } from "./validation.ts";
 
 const databaseErrors = new Map([
+  ["CC410", new ApiError(409, "PHOTO_ALREADY_REPORTED", "You already submitted this photograph. Choose a different photo.")],
+  ["CC411", new ApiError(409, "PHOTO_IN_PROGRESS", "This photo is already being submitted. Check My Complaints before retrying.")],
   ["CC400", new ApiError(400, "VALIDATION_ERROR", "The complaint request contains invalid fields.")],
   ["CC403", new ApiError(403, "ACCOUNT_RESTRICTED", "This account cannot submit complaints.")],
   ["CC422", new ApiError(400, "CATEGORY_UNAVAILABLE", "The complaint category is unavailable.")],
@@ -31,7 +33,9 @@ const summary = "id,complaint_number,title,category_id,status,priority,reported_
 const detail = `${summary},description,landmark,department_id,jurisdiction_id,submitted_at,resolved_at,category:complaint_categories(id,name,slug)`;
 
 export async function submitComplaint(client: SupabaseClientForRequest, input: Submission, signal: AbortSignal) {
-  const response = input.p_priority === undefined && input.p_duplicate_acknowledged === undefined
+  const response = input.p_photo_hash
+    ? await client.rpc("civic_submit_photo_report", { ...input, p_photo_hash: input.p_photo_hash }).abortSignal(signal).single().retry(false)
+    : input.p_priority === undefined && input.p_duplicate_acknowledged === undefined
     ? await client.rpc("civic_create_complaint", input).abortSignal(signal).single().retry(false)
     : await client.rpc("civic_create_reviewed_complaint", input).abortSignal(signal).single().retry(false);
   check(response.error, response.status);

@@ -19,6 +19,7 @@ type Summary = {
   submitted_at: string;
   duplicate_reference?: string | null;
   duplicate_reason?: string | null;
+  reporter_count?: number;
 };
 type Results = {
   rows: Summary[];
@@ -57,10 +58,18 @@ function DuplicateGroups({ rows, open }: { rows: Summary[]; open: (row: Selectio
   </SectionCard>;
 }
 
+function CommunitySignal({ count = 0 }: { count?: number }) {
+  if (count < 2) return null;
+  const level = count >= 6 ? "Critical" : count >= 4 ? "High" : "Elevated";
+  return <strong className="ad-community-signal" data-level={level}>
+    <FileWarning size={16} aria-hidden="true" />{count} citizens · {level} attention
+  </strong>;
+}
+
 function ComplaintTable({ rows, open }: { rows: Summary[]; open: (row: Summary) => void }) {
   return <DataTable rows={rows} rowKey={row => row.reference} pageSize={pageSize} columns={[
     { heading: "Reference", render: row => <button className="ad-button" onClick={() => open(row)}>Review {row.reference}</button> },
-    { heading: "Complaint", render: row => <div className="ad-tabletitle"><strong>{row.title}</strong><small>{row.category}</small></div> },
+    { heading: "Complaint", render: row => <div className="ad-tabletitle"><strong>{row.title}</strong><small>{row.category}</small><CommunitySignal count={row.reporter_count}/></div> },
     { heading: "Status", render: row => <StatusBadge value={row.status} /> },
     { heading: "Priority", render: row => <PriorityBadge value={row.priority ?? "unassessed"} /> },
     { heading: "Submitted", render: row => shortDate(row.submitted_at) },

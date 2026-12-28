@@ -21,6 +21,7 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
   const [catalogueError, setCatalogueError] = useState("");
   const [attempt, retryCatalogue] = useState(0);
   const saved = useRef<Receipt | undefined>(undefined);
+  const scans = useRef(new WeakMap<File, string>());
 
   useEffect(() => {
     const request = new AbortController();
@@ -37,7 +38,10 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
     }
     const form = new FormData();
     form.append("file", file);
-    return api<Awaited<ReturnType<NonNullable<LedgerProps["analyzeImage"]>>>>("/ai/analyze-image", { method: "POST", body: form, signal });
+    const result = await api<Awaited<ReturnType<NonNullable<LedgerProps["analyzeImage"]>>>>("/ai/analyze-image", { method: "POST", body: form, signal });
+    if (result.existingComplaintId) return { existingComplaintUrl: complaintUrl(result.existingComplaintId) };
+    if (result.photoHash) scans.current.set(file, result.photoHash);
+    return result;
   };
 
   const submitReport: NonNullable<LedgerProps["submitReport"]> = async (report, { signal }) => {
@@ -52,7 +56,10 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
         throw new Error("Private photo storage is unavailable. Your complaint has not been submitted. Please try again later.");
       }
     }
+    const photoHash = scans.current.get(report.file);
+    if (!photoHash) throw new Error("Scan the photo again before submitting.");
     const body = {
+      photo_hash: photoHash,
       title: report.title.trim(), category_id: category.id, severity: report.severity,
       description: [report.description.trim(), report.notes.trim() && "Notes: " + report.notes.trim()].filter(Boolean).join("\n\n"),
       location_address: report.location.trim(), latitude: Number(report.lat), longitude: Number(report.lng),

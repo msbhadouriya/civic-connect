@@ -77,6 +77,13 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
         throw new ApiError(400, "AI_CONSENT_REQUIRED", "Confirm external AI processing before requesting analysis.");
       }
       const image = await processEvidence(form.bytes, form.mime);
+      const prior = await client.rpc("civic_own_photo", { photo_hash: image.processedHash })
+        .abortSignal(AbortSignal.any([disconnect.signal, AbortSignal.timeout(config.REQUEST_TIMEOUT_MS)])).retry(false);
+      if (prior.error) throw new ApiError(503, "PHOTO_CHECK_FAILED", "Photo history unavailable. Please retry.");
+      if (prior.data) {
+        res.json({ success: true, data: { existingComplaintId: prior.data }, requestId: res.locals.requestId });
+        return;
+      }
       const operation = user.id + ":" + image.processedHash;
       if (inFlight.has(operation)) throw new ApiError(409, "AI_ANALYSIS_IN_PROGRESS", "This image is already being analyzed.");
       inFlight.add(operation);
@@ -93,6 +100,7 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
       if (res.destroyed) return;
       res.json({ success: true, data: {
         ...advice,
+        photoHash: image.processedHash,
         qualityAssessment: {
           ...advice.qualityAssessment,
           status: warnings.length && advice.qualityAssessment.status !== "INADEQUATE" ? "LIMITED" : advice.qualityAssessment.status,

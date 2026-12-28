@@ -802,6 +802,11 @@ export type Database = {
           title: string
         }[]
       }
+      civic_own_photo: { Args: { photo_hash: string }; Returns: string | null }
+      civic_submit_photo_report: {
+        Args: Database["public"]["Functions"]["civic_create_reviewed_complaint"]["Args"] & { p_photo_hash: string }
+        Returns: Database["public"]["Functions"]["civic_create_reviewed_complaint"]["Returns"]
+      }
       civic_create_reviewed_complaint: {
         Args: Database["public"]["Functions"]["civic_create_complaint"]["Args"] & {
           p_priority?: Database["public"]["Enums"]["complaint_priority"]

@@ -43,7 +43,7 @@ function AdminSidebar({ current, onNavigate, live }: { current: string; onNaviga
         <Icon size={18} aria-hidden="true" /><span>{label}</span>
       </a>)}</div>)}</nav>
     <div className="ad-sidefoot"><span className="ad-avatar" aria-hidden="true">{live ? "CC" : "DP"}</span><span><strong>{live ? "Admin workspace" : "Design preview"}</strong>
-      <a href="#/home" onClick={onNavigate}>{live?"Back to home":"Exit preview"}</a></span></div>
+      {!live && <a href="#/home" onClick={onNavigate}>Exit preview</a>}</span></div>
   </>;
 }
 function AdminBreadcrumbs({ title, detail }: { title: string; detail?: string }) {

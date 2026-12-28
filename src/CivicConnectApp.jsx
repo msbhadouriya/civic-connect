@@ -155,6 +155,7 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
   const rejectedPhoto = analysis === "rejected";
   const [camera, setCamera] = useState("off"), [cameraNotice, setCameraNotice] = useState("");
   const [reason, setReason] = useState("");
+  const [existingReport, setExistingReport] = useState("");
   const [authorized, setAuthorized] = useState(false), [dispatching, setDispatching] = useState(false);
   const [error, setError] = useState(""), [copied, setCopied] = useState("");
   const [locationState, setLocationState] = useState("idle");
@@ -210,7 +211,7 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
     const request = new AbortController();
     analysisRequest.current = request;
     go(0); setUnlockedStep(0); setAuthorized(false); setCameraNotice("");
-    setAnalysis("running"); setReason(""); setLocationState("idle");
+    setAnalysis("running"); setReason(""); setExistingReport(""); setLocationState("idle");
     urls.current.add(url);
     try {
       const image = new Image();
@@ -223,6 +224,10 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
         : Promise.resolve().then(() => lookupLocation?.()).catch(() => null);
       const result = await analyzeImage(file, { signal: request.signal });
       if (request.signal.aborted) return;
+      if (result?.existingComplaintUrl) {
+        setExistingReport(result.existingComplaintUrl);
+        return rejectScan("You already submitted this photograph. Please choose a different photo.");
+      }
       if (result?.unavailable) return rejectScan("Automatic analysis is unavailable. Try again later.");
       if (result?.issueDetected !== true) {
         return rejectScan(result?.issueDetected === false ? "No civic issue detected. Choose another photo." : "The issue is unclear. Try a clearer photo.");
@@ -380,13 +385,14 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
             {rejectedPhoto && <span>{reason}</span>}
           </div>}
         {activeStep === 0 && analysis !== "running" && !rejectedPhoto && <>
+          {existingReport && <p className="cc-error" role="status">You already submitted this photograph. <a href={existingReport}><u>View existing complaint</u></a></p>}
           <div className="cc-viewfinder" onDragOver={event => event.preventDefault()}
             onDrop={event => { event.preventDefault(); void stage(event.dataTransfer.files[0]); }}>
             {camera === "live" ? <video ref={video} autoPlay playsInline muted aria-label="Live camera preview"/>
               : photo ? <img src={photo.url} alt="Staged civic issue"/> : <div className="cc-drop"><Upload size={30}/><strong>Drop a photo here</strong><span>Choose a clear photo of the issue.</span></div>}
           </div>
           <div className="cc-actions">
-            {!rejectedPhoto && <button type="button" disabled={Boolean(receipt)} onClick={() => input.current?.click()}><Upload size={16}/> {photo ? "Replace Photo" : "Choose File"}</button>}
+            {!rejectedPhoto && <button type="button" disabled={Boolean(receipt)} onClick={() => input.current?.click()}><Upload size={16}/> {existingReport ? "Upload different photo" : photo ? "Replace Photo" : "Choose File"}</button>}
             <button type="button" className="cc-secondary" disabled={Boolean(receipt)} onClick={() => void toggleCamera()}><Camera size={16}/> {camera === "off" ? "Live Camera" : camera === "request" ? "Cancel Camera Request" : "Close Camera"}</button>
             {camera === "live" && <button type="button" onClick={capture}>Capture Frame</button>}
             {photo && !receipt && <button type="button" className="cc-secondary" onClick={reset}>Clear Photo</button>}

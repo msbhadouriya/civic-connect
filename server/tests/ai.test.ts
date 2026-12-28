@@ -37,9 +37,21 @@ function app(provider?: AiProvider, account_status = "active", db?: typeof fetch
     verify: async () => ({ id: actor, email: "fixture@example.invalid", email_confirmed_at: "2026-12-01T00:00:00Z" }),
     getProfile: async () => ({ id: actor, role: "citizen", account_status }),
     createClient: supplied => createSupabaseClient(config, async () => supplied,
-      db ?? (async () => Response.json([{ id: category, name: "Roads" }]))),
+      db ?? (async url => Response.json(String(url).includes("civic_own_photo") ? null : [{ id: category, name: "Roads" }]))),
   } }));
 }
+
+test("a completed photo owned by this citizen stops before Gemini", async () => {
+  let calls = 0;
+  const http = app(async () => { calls++; return advisory; }, "active", async url => {
+    assert.match(String(url), /civic_own_photo/);
+    return Response.json(category);
+  });
+  const result = await http.post(endpoint).set("Authorization", token).field("consent", "true")
+    .attach("file", await fixture(), { filename: "repeat.png", contentType: "image/png" }).expect(200);
+  assert.deepEqual(result.body.data, { existingComplaintId: category });
+  assert.equal(calls, 0);
+});
 
 test("AI status is protected and a missing or disabled provider leaves manual fallback available", async () => {
   await app().get(prefix + "/ai/status").expect(401);
@@ -72,6 +84,7 @@ test("only authorized, validated, metadata-stripped photos reach the provider", 
   const response = await send(app(provider)).field("consent", "true").field("description", "Kept out of provider payload").expect(200);
   assert.equal(calls, 1);
   assert.deepEqual(response.body.data.categorySuggestion, input.categories[0]);
+  assert.match(response.body.data.photoHash, /^[a-f0-9]{64}$/);
   assert.deepEqual(response.body.data.qualityAssessment.warnings, ["LOW_RESOLUTION", "VERY_DARK"]);
   assert.equal(response.body.data.authenticityVerified, false);
   assert.equal(response.body.data.requiresReview, true);

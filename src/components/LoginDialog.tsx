@@ -33,6 +33,10 @@ export default function LoginDialog({ dialogRef, mode, onDismiss, required = fal
 
   async function sendCode(email:string){
     const {error}=await getSupabaseClient().auth.resetPasswordForEmail(email,{redirectTo:callbackUrl("recovery")});
+    if((error?.status ?? 0) >= 500){
+      setError("The email service couldn’t send your password reset. Please contact the site administrator or try again later.");
+      return;
+    }
     if(error)throw error;
     setRecoveryEmail(email);
     setCooldown(60);
