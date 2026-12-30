@@ -9,7 +9,18 @@ import { complaintOperation, evidenceOperation } from "./submission";
 
 type LedgerProps = ComponentProps<typeof CivicConnectApp>;
 type Receipt = { id: string; complaint_number: string; created_at: string };
-type AiStatus = { status: string; automaticAnalysis?: boolean };
+type AiStatus = { status: string; automaticAnalysis?: boolean; retryAfterSeconds?: number };
+
+function unavailable(ai: AiStatus) {
+  if (!ai.automaticAnalysis || ai.status === "DISABLED" || ai.status === "CONFIGURATION_REQUIRED") {
+    return { unavailable: true, message: "Automatic analysis is disabled or needs server configuration." };
+  }
+  return {
+    unavailable: true,
+    message: ai.status === "QUOTA_EXCEEDED" ? "The AI usage limit has been reached." : "AI analysis is temporarily unavailable.",
+    retryAfterSeconds: ai.retryAfterSeconds,
+  };
+}
 
 function lookupLocation() {
   return new Promise<{ lat: number; lng: number }>((resolve, reject) =>
@@ -34,11 +45,24 @@ export default function ReportWizard({ owner, onSaved }: { owner: string; onSave
   const analyzeImage: NonNullable<LedgerProps["analyzeImage"]> = async (file, { signal }) => {
     const ai = await api<AiStatus>("/ai/status", { signal });
     if (!ai.automaticAnalysis || !["AVAILABLE","CONFIGURED_UNVERIFIED"].includes(ai.status)) {
-      return { unavailable: true };
+      return unavailable(ai);
     }
     const form = new FormData();
     form.append("file", file);
-    const result = await api<Awaited<ReturnType<NonNullable<LedgerProps["analyzeImage"]>>>>("/ai/analyze-image", { method: "POST", body: form, signal });
+    let result: Awaited<ReturnType<NonNullable<LedgerProps["analyzeImage"]>>>;
+    try {
+      result = await api("/ai/analyze-image", { method: "POST", body: form, signal });
+    } catch (error) {
+      if (!(error instanceof ClientApiError)) throw error;
+      if (error.code === "AI_LIMIT_REACHED" || error.code === "AI_UNAVAILABLE") {
+        // A provider failure can start a cooldown after the initial status check.
+        const current = await api<AiStatus>("/ai/status", {signal});
+        if (current.retryAfterSeconds || current.status === "QUOTA_EXCEEDED") return unavailable(current);
+        if (error.status === 429) return { unavailable: true, message: "Analysis is busy or your usage limit was reached. Please try later." };
+        return { unavailable: true, message: "AI analysis could not finish.", retryAfterSeconds: 5 };
+      }
+      throw error;
+    }
     if (result.existingComplaintId) return { existingComplaintUrl: complaintUrl(result.existingComplaintId) };
     if (result.photoHash) scans.current.set(file, result.photoHash);
     return result;

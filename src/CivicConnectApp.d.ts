@@ -17,6 +17,8 @@ type LedgerAdvice = {
   existingComplaintUrl?: string;
   photoHash?: string;
   unavailable?: boolean;
+  message?: string;
+  retryAfterSeconds?: number;
   issueDetected?: boolean | null;
   titleSuggestion?: string | null;
   descriptionSuggestion?: string | null;

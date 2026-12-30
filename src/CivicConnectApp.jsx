@@ -152,6 +152,20 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
   const [receipt, setReceipt] = useState(null);
   const [photo, setPhoto] = useState(null), [draft, setDraft] = useState(empty), [defaults, setDefaults] = useState(empty);
   const [analysis, setAnalysis] = useState("idle");
+  const [retryAt, setRetryAt] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!retryAt || !photo || analysis !== "paused") return;
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+      setSeconds(left);
+      if (!left) {
+        window.clearInterval(timer);
+        void stage(photo.file, true);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [retryAt, photo, analysis]);
   const rejectedPhoto = analysis === "rejected";
   const [camera, setCamera] = useState("off"), [cameraNotice, setCameraNotice] = useState("");
   const [reason, setReason] = useState("");
@@ -193,6 +207,7 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
 
   function reset() {
     cleanup();
+    setRetryAt(0); setExistingReport("");
     setActiveStep(0); setUnlockedStep(0); setReceipt(null);
     setPhoto(null); setDraft(empty); setDefaults(empty); setAnalysis("idle");
     setCamera("off"); setCameraNotice(""); setReason("");
@@ -202,12 +217,14 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
   function go(step) {
     stopCamera(); setCamera("off"); setActiveStep(step); setError("");
   }
-  async function stage(file) {
+  async function stage(file, automaticRetry = false) {
     if (!file || receipt || dispatching || analysisRequest.current || rejectedPhoto) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
       setError("Choose a JPEG, PNG, or WebP image up to 5 MiB."); return;
     }
     const attempt = ++fileGeneration.current, url = URL.createObjectURL(file);
+    setRetryAt(0);
+    let decoded = false;
     const request = new AbortController();
     analysisRequest.current = request;
     go(0); setUnlockedStep(0); setAuthorized(false); setCameraNotice("");
@@ -217,20 +234,21 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
       const image = new Image();
       image.src = url;
       await image.decode();
+      decoded = true;
       const tags = await metadata(file);
       if (attempt !== fileGeneration.current) return;
-      if (!analyzeImage || requireAiConsent) return rejectScan("Automatic analysis is unavailable.");
+      if (!analyzeImage || requireAiConsent) return pauseScan("Automatic analysis is unavailable.");
       const gps = coordinates(tags) ? Promise.resolve(tags)
         : Promise.resolve().then(() => lookupLocation?.()).catch(() => null);
       const result = await analyzeImage(file, { signal: request.signal });
       if (request.signal.aborted) return;
       if (result?.existingComplaintUrl) {
         setExistingReport(result.existingComplaintUrl);
-        return rejectScan("You already submitted this photograph. Please choose a different photo.");
+        return pauseScan("");
       }
-      if (result?.unavailable) return rejectScan("Automatic analysis is unavailable. Try again later.");
+      if (result?.unavailable) return pauseScan(result.message || "Automatic analysis is unavailable.", result.retryAfterSeconds);
       if (result?.issueDetected !== true) {
-        return rejectScan(result?.issueDetected === false ? "No civic issue detected. Choose another photo." : "The issue is unclear. Try a clearer photo.");
+        return result?.issueDetected === false ? rejectScan("No civic issue detected. Choose another photo.") : pauseScan("The issue is unclear. Try a clearer photo.");
       }
       const point = await gps;
       if (request.signal.aborted) return;
@@ -240,17 +258,32 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
         severity: ({LOW:"low",MODERATE:"medium",HIGH:"high",POTENTIALLY_URGENT:"critical"})[result.severitySuggestion] ?? "",
         location, lat: location ? String(point.lat) : "", lng: location ? String(point.lng) : "" };
       if (!values.title || !values.description || !values.category || !values.severity) {
-        return rejectScan("Incomplete analysis. Try a clearer photo.");
+        return pauseScan("Analysis was incomplete. Retry or choose a clearer photo.");
       }
       revoke(currentPhotoUrl.current); currentPhotoUrl.current = url;
       setPhoto({ file, url, tags }); setDraft(values); setDefaults(values);
       setLocationState(location ? "done" : "error");
       setAnalysis("done"); setUnlockedStep(1); go(1);
-    } catch {
-      if (!request.signal.aborted) rejectScan("Could not complete the scan. Check your connection and try again.");
+    } catch (err) {
+      if (request.signal.aborted) return;
+      if (!decoded) {
+        setAnalysis("idle"); setError("Cannot open this image. Choose another photo.");
+        return;
+      }
+      if (err?.name === "TimeoutError") pauseScan("The scan timed out.", 5);
+      else if (err instanceof TypeError) pauseScan("Could not connect to the analysis service.", 5);
+      else pauseScan(err?.status ? err.message : "Could not complete the scan.", [502,503,504].includes(err?.status) ? 5 : 0);
     } finally {
       if (analysisRequest.current === request) analysisRequest.current = null;
       if (currentPhotoUrl.current !== url) revoke(url);
+    }
+    function pauseScan(message, delay = 0) {
+      revoke(currentPhotoUrl.current); currentPhotoUrl.current = url;
+      setPhoto({file, url}); setReason(message); setAnalysis("paused");
+      if (!automaticRetry && delay > 0) {
+        setSeconds(delay);
+        setRetryAt(Date.now() + delay * 1000);
+      }
     }
     function rejectScan(message) {
       setAnalysis("rejected"); setReason(message);
@@ -258,6 +291,7 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
     }
   }
   async function toggleCamera() {
+    setRetryAt(0);
     if (camera !== "off") { stopCamera(); setCamera("off"); return; }
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraNotice("Live camera requires localhost or HTTPS. Choose a file instead."); return;
@@ -385,6 +419,8 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
             {rejectedPhoto && <span>{reason}</span>}
           </div>}
         {activeStep === 0 && analysis !== "running" && !rejectedPhoto && <>
+          {analysis === "paused" && reason && <p role="status">{reason} Your photo is still selected.
+            {retryAt > 0 && <span aria-live="off"> Retrying in {seconds}s.</span>}</p>}
           {existingReport && <p className="cc-error" role="status">You already submitted this photograph. <a href={existingReport}><u>View existing complaint</u></a></p>}
           <div className="cc-viewfinder" onDragOver={event => event.preventDefault()}
             onDrop={event => { event.preventDefault(); void stage(event.dataTransfer.files[0]); }}>
@@ -392,7 +428,8 @@ export default function CivicConnectApp({ analyzeImage, submitReport, categories
               : photo ? <img src={photo.url} alt="Staged civic issue"/> : <div className="cc-drop"><Upload size={30}/><strong>Drop a photo here</strong><span>Choose a clear photo of the issue.</span></div>}
           </div>
           <div className="cc-actions">
-            {!rejectedPhoto && <button type="button" disabled={Boolean(receipt)} onClick={() => input.current?.click()}><Upload size={16}/> {existingReport ? "Upload different photo" : photo ? "Replace Photo" : "Choose File"}</button>}
+            {analysis === "paused" && !existingReport && !retryAt && <button type="button" onClick={() => void stage(photo.file)}>Retry Analysis</button>}
+            {!rejectedPhoto && <button type="button" disabled={Boolean(receipt)} onClick={() => { setRetryAt(0); input.current?.click(); }}><Upload size={16}/> {existingReport ? "Upload different photo" : photo ? "Replace Photo" : "Choose File"}</button>}
             <button type="button" className="cc-secondary" disabled={Boolean(receipt)} onClick={() => void toggleCamera()}><Camera size={16}/> {camera === "off" ? "Live Camera" : camera === "request" ? "Cancel Camera Request" : "Close Camera"}</button>
             {camera === "live" && <button type="button" onClick={capture}>Capture Frame</button>}
             {photo && !receipt && <button type="button" className="cc-secondary" onClick={reset}>Clear Photo</button>}

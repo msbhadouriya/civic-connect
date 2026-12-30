@@ -35,7 +35,9 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
   };
   router.get("/ai/status", noStore, verify, requireCitizenRead, (req, res) => {
     if (Object.keys(req.query).length) throw new ApiError(400, "VALIDATION_ERROR", "Unexpected query parameters.");
+    const retryAfterSeconds = service.retryAfterSeconds();
     res.json({ success: true, data: { status: service.status(), manualFallbackAvailable: true,
+      ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       ...(automaticAnalysis ? { automaticAnalysis: true } : {}) }, requestId: res.locals.requestId });
   });
   router.get("/complaints/:id/ai-duplicate-assessment", noStore, verify, requireCitizenMutation, duplicateLimit, async (req, res) => {

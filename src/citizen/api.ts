@@ -33,7 +33,9 @@ export async function api<T>(path: string, options: {
   const auth = getSupabaseClient().auth;
   const { data: { session } } = await auth.getSession();
   if (!session) throw new ClientApiError(401, "AUTH_REQUIRED", "Sign in again to continue.");
-  const timeout = AbortSignal.timeout(options.body instanceof FormData ? 35_000 : 15_000);
+  // The first identity check can wake a sleeping Render instance.
+  const timeout = AbortSignal.timeout(path === "/auth/me" ? 75_000 :
+    options.body instanceof FormData ? 35_000 : 15_000);
   const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
   const method = options.method ?? "GET";
   const headers = new Headers();

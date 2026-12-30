@@ -12,7 +12,7 @@ import Footer from "./components/Footer";
 import CitizenPanel from "./citizen/CitizenPanel";
 import IssueMap from "./citizen/IssueMap";
 import { useAvatar } from "./citizen/Avatar";
-import { api, errorMessage } from "./citizen/api";
+import { api, ClientApiError, errorMessage } from "./citizen/api";
 import { AuthProvider, useAuth, safeAuthError } from "./auth/AuthProvider";
 import reportIssuesIntro from "./assets/report-issues-intro.png";
 
@@ -52,6 +52,7 @@ function AppRoutes() {
   const [verified,setVerified]=useState<string>();
   const [identityError,setIdentityError]=useState("");
   const [identityRetry,setIdentityRetry]=useState(0);
+  const [identityStatus,setIdentityStatus]=useState("Checking your Citizen account…");
   const [unread,setUnread]=useState(0);
   const citizen=route.startsWith("/citizen/");
   const guestMap=route==="/citizen/map"&&!owner;
@@ -78,12 +79,37 @@ function AppRoutes() {
     if(!citizen||!owner||recovery||!citizenEligible)return;
     const controller=new AbortController();
     setVerified(undefined);setIdentityError("");
-    void api<{user:{id:string;role:string;accountStatus:string}}>("/auth/me",{signal:controller.signal}).then(({user})=>{
-      if(controller.signal.aborted)return;
-      if(user.id===owner&&user.role==="citizen"&&user.accountStatus==="active")setVerified(owner);
-      else setIdentityError("This account is ineligible for Citizen services.");
-    },error=>{if(!controller.signal.aborted)setIdentityError(errorMessage(error));});
-    return ()=>controller.abort();
+    const {signal}=controller;
+    let retryTimer:number|undefined;
+    let slowTimer:number|undefined;
+    async function verify(attempt:number) {
+      setIdentityStatus(attempt ? "Reconnecting to the server…" : "Checking your Citizen account…");
+      slowTimer=window.setTimeout(()=>setIdentityStatus("Still connecting. The server may take a minute to wake up…"),5000);
+      try {
+        const {user}=await api<{user:{id:string;role:string;accountStatus:string}}>("/auth/me",{signal});
+        if(signal.aborted)return;
+        if(user.id===owner&&user.role==="citizen"&&user.accountStatus==="active")setVerified(owner);
+        else setIdentityError("This account is ineligible for Citizen services.");
+      } catch(error) {
+        if(signal.aborted)return;
+        const transient=error instanceof ClientApiError ? [408,502,503,504].includes(error.status) && error.code!=="API_CONFIG"
+          : error instanceof TypeError || (error instanceof DOMException && error.name==="TimeoutError");
+        if(transient && attempt===0) {
+          setIdentityStatus("Connection interrupted. Retrying automatically…");
+          retryTimer=window.setTimeout(()=>void verify(1),2000);
+        } else {
+          setIdentityError(transient ? "Could not verify your account after two attempts. Check your connection and retry." : errorMessage(error));
+        }
+      } finally {
+        window.clearTimeout(slowTimer);
+      }
+    }
+    void verify(0);
+    return ()=>{
+      controller.abort();
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(retryTimer);
+    };
   },[citizen,owner,recovery,citizenEligible,identityRetry]);
 
   useEffect(()=>{
@@ -173,7 +199,8 @@ function AppRoutes() {
       <button className="cp-button" onClick={()=>void leave()}>Log Out</button>
     </main>;
     if(verified!==owner) return <main className="cp-main cp-stack" role="status">
-      <p>{identityError||"Checking your Citizen account…"}</p>
+      <p>{identityError||identityStatus}</p>
+      {!identityError&&<progress aria-label="Verifying Citizen account" />}
       {identityError&&<><button className="cp-secondary" onClick={()=>setIdentityRetry(n=>n+1)}>Retry</button>
         <button className="cp-button" onClick={()=>void leave()}>Log Out</button></>}
     </main>;

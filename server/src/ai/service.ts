@@ -116,5 +116,8 @@ export function aiService(config: Config, provider?: AiProvider) {
       signal.removeEventListener("abort", abort);
     }
   }
-  return { status, start, analyze };
+  function retryAfterSeconds() {
+    return Math.max(0, Math.ceil((blockedUntil - Date.now()) / 1000));
+  }
+  return { status, start, analyze, retryAfterSeconds };
 }

@@ -142,6 +142,8 @@ test("bounded retries, deadline, concurrency, and provider quota remain separate
   await assert.rejects(quota.analyze(actor, input, new AbortController().signal), { code: "AI_LIMIT_REACHED" });
   assert.equal(quotaCalls, 1);
   assert.equal(quota.status(), "QUOTA_EXCEEDED");
+  assert.ok(quota.retryAfterSeconds() > 0 && quota.retryAfterSeconds() <= 60);
+  assert.equal(aiService(config).retryAfterSeconds(), 0);
 });
 
 test("duplicate assessment caps public candidates and performs no image or provider access", async () => {
