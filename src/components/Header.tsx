@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, Menu, X } from "lucide-react";
 import emblem from "../assets/civic-connect-emblem.png";
 import { Avatar } from "../citizen/Avatar";
@@ -16,6 +16,24 @@ export default function Header({ route, name, avatar, unread }: {
   route: string; name?: string; avatar?: string; unread: number;
 }) {
   const [open, setOpen] = useState(false);
+  const bell = useRef<SVGSVGElement>(null);
+  const badge = useRef<HTMLSpanElement>(null);
+  const previousUnread = useRef(0);
+  useEffect(() => {
+    const count = name ? unread : 0;
+    const increased = count > previousUnread.current;
+    previousUnread.current = count;
+    if (!increased || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const swing = bell.current?.animate(
+      [0, -14, 12, -8, 5, 0].map(angle => ({ transform: `rotate(${angle}deg)` })),
+      { duration: 620, easing: "ease-out" },
+    );
+    const pulse = badge.current?.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }],
+      { duration: 480, easing: "ease-out" },
+    );
+    return () => { swing?.cancel(); pulse?.cancel(); };
+  }, [name, unread]);
 
   const firstName = name?.trim().split(/\s+/)[0].split("@")[0].toUpperCase();
   const active = route === "about" ? "#about" : route.startsWith("/citizen/explore") ? exploreDestination :
@@ -39,11 +57,11 @@ export default function Header({ route, name, avatar, unread }: {
       </a>
       <nav className="hidden items-center gap-2 xl:flex" aria-label="Main navigation">{navigation(false)}</nav>
       <div className="flex shrink-0 items-center gap-1 text-[#1E3A6E] sm:gap-4">
-        {name ? <><a className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-50 sm:h-[52px] sm:w-[52px]"
+        {name ? <><a className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-50 motion-safe:transition-transform motion-safe:active:scale-[.97] sm:h-[52px] sm:w-[52px]"
           href="#/citizen/notifications" aria-current={route==="/citizen/notifications"?"page":undefined}
           aria-label={unread ? "Notifications, " + unread + " unread" : "Notifications"} onClick={() => setOpen(false)}>
-          <Bell size={24} aria-hidden="true" />
-          {unread>0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-orange-500 px-1 text-center text-xs font-bold leading-5 text-white ring-2 ring-white" aria-hidden="true">{unread>99?"99+":unread}</span>}
+          <Bell ref={bell} className="origin-top" size={24} aria-hidden="true" />
+          {unread>0 && <span ref={badge} className="absolute -right-1 -top-1 min-w-5 rounded-full bg-orange-500 px-1 text-center text-xs font-bold leading-5 text-white ring-2 ring-white" aria-hidden="true">{unread>99?"99+":unread}</span>}
         </a>
         <a className="civic-profile flex min-h-10 max-w-[26vw] items-center justify-center gap-3 rounded-full border border-slate-200 px-2 text-xs font-bold tracking-wider hover:bg-slate-50 sm:min-h-[54px] sm:pr-4 sm:text-base"
           href="#/citizen/profile" aria-label="Profile" aria-current={route==="/citizen/profile"?"page":undefined} onClick={() => setOpen(false)}>

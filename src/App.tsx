@@ -28,9 +28,10 @@ export default function App() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  if (/^#\/admin(?:-preview)?(?:\/complaints)?\/?$/.test(hash)) {
+  if (/^#\/admin(?:\/(?:complaints|verification|map))?\/?$/.test(hash) ||
+      /^#\/admin-preview(?:\/complaints)?\/?$/.test(hash)) {
     return <AuthProvider><Suspense fallback={<main role="status">Loading admin workspace…</main>}>
-      <LiveAdminPreview register={hash.includes("/complaints")} />
+      <LiveAdminPreview path={hash.replace(/^#\/admin(?:-preview)?/, "").replace(/\/$/, "") || "/"} />
     </Suspense></AuthProvider>;
   }
   if (AdminPreview && /^#\/admin-preview(?:\/|$)/.test(hash)) {

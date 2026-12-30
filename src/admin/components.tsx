@@ -13,9 +13,10 @@ export function SectionCard({ title, description, actions, children }: {
   return <section className="ad-card"><header className="ad-cardhead"><div><h2>{title}</h2>
     {description && <p>{description}</p>}</div>{actions}</header>{children}</section>;
 }
-export function StatCard({ label, value, context, icon }: { label: string; value: string | number; context: string; icon: ReactNode }) {
+export function StatCard({ label, value, context, icon, total }: { label: string; value: string | number; context: string; icon: ReactNode; total?: number }) {
   return <div className="ad-card ad-stat"><div className="ad-stathead"><p>{label}</p><span>{icon}</span></div>
-    <strong>{value}</strong><small>{context}</small></div>;
+    <strong>{value}</strong><small>{context}</small>
+    {total !== undefined && <progress aria-label={label} max={total || 1} value={Number(value)} />}</div>;
 }
 export function StatusBadge({ value }: { value: Status }) {
   return <span className="ad-badge" data-tone={value}>{statuses[value]}</span>;
@@ -70,7 +71,7 @@ export function Pagination({ page, pages, onChange, count, pageSize }: {
   </nav>;
 }
 type Column<T> = { heading: string; render: (row: T) => ReactNode; sortValue?: (row: T) => string | number };
-export function DataTable<T>({ rows, columns, rowKey, pageSize = 8 }: {
+export function DataTable<T>({ rows, columns, rowKey, pageSize = 8, onRowClick }: { onRowClick?: (row:T)=>void;
   rows: readonly T[]; columns: Column<T>[]; rowKey: (row: T) => string; pageSize?: number;
 }) {
   const [sort, setSort] = useState<{ column: number; ascending: boolean }>();
@@ -90,7 +91,7 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 8 }: {
     {column.sortValue ? <button onClick={() => {
       setSort({ column: i, ascending: sort?.column === i ? !sort.ascending : true }); setPage(1);
     }}>{column.heading}<span aria-hidden="true"> {sort?.column === i ? (sort.ascending ? "↑" : "↓") : "↕"}</span></button> : column.heading}</th>)}</tr></thead>
-    <tbody>{sorted.slice((page - 1) * pageSize, page * pageSize).map(row => <tr key={rowKey(row)}>
+    <tbody>{sorted.slice((page - 1) * pageSize, page * pageSize).map(row => <tr key={rowKey(row)} onClick={onRowClick?()=>onRowClick(row):undefined}>
       {columns.map(column => <td key={column.heading}>{column.render(row)}</td>)}</tr>)}</tbody></table></ResponsiveTableContainer>
     {rows.length > pageSize && <Pagination page={page} pages={pages} count={rows.length} pageSize={pageSize} onChange={setPage} />}</>;
 }

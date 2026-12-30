@@ -725,6 +725,14 @@ export type Database = {
     }
     Functions: {
       civic_admin_media_owner: { Args: { case_id: string; media: string }; Returns: string | null }
+      civic_admin_field_review: {
+        Args: { reference:string; operation?:string; expected?:string; detail?:string; notes?:string; supervisor_name?:string; photo_path?:string; before_id?:string }
+        Returns: Json
+      }
+      civic_admin_case_review: {
+        Args: { reference: string; operation?: string; expected?: string; detail?: string; notes?: string }
+        Returns: Json
+      }
       civic_admin_review: {
         Args: { reference: string; operation?: string; expected?: string; detail?: string }
         Returns: Json

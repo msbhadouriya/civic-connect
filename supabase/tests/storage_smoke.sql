@@ -21,7 +21,8 @@ begin
   if not (select relrowsecurity from pg_class where oid='storage.objects'::regclass) then
     raise exception 'Storage RLS is not enabled';
   end if;
-  if (select count(*) from pg_policies where schemaname='storage' and tablename='objects') <> 3
+  if (select count(*) from pg_policies where schemaname='storage' and tablename='objects') <> 5
+     or (select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname in ('Admin field evidence upload','Admin field evidence read'))<>2
      or exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
        and (roles <> array['authenticated']::name[] or cmd not in ('SELECT','INSERT','DELETE'))) then
     raise exception 'Unexpected Storage access policy';
@@ -48,7 +49,7 @@ begin
       set local role authenticated;
       execute 'select '||predicate||' from (values ($1,$2,$3)) as candidate(bucket_id, owner_id, name)'
         into allowed using 'avatars',citizen::text,free_path;
-      if allowed is distinct from true then raise exception 'Own permitted path denied by %',rule.policyname; end if;
+      if allowed is distinct from (rule.policyname not in ('Admin field evidence upload','Admin field evidence read')) then raise exception 'Unexpected avatar path access by %',rule.policyname; end if;
       execute 'select '||predicate||' from (values ($1,$2,$3)) as candidate(bucket_id, owner_id, name)'
         into allowed using 'avatars',other_citizen::text,other_path;
       if coalesce(allowed,false) then raise exception 'Cross-user access passed %',rule.policyname; end if;

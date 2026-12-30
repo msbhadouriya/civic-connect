@@ -1,15 +1,15 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  ArrowLeft, Bell, Building2, ChartNoAxesCombined, ChevronDown, ChevronRight, ClipboardList,
-  FileCheck2, History, LayoutDashboard, MapPin, Menu, PanelsTopLeft, Settings, ShieldCheck, Users, Wrench,
+  ArrowLeft, Bell, Building2, ChevronDown, ChevronRight, ClipboardList,
+  FileCheck2, History, LayoutDashboard, MapPin, Menu, PanelsTopLeft, Settings, ShieldCheck,
 } from "lucide-react";
 import emblem from "../assets/civic-connect-emblem.png";
 import { ErrorState, LoadingSkeleton, Modal, SearchInput } from "./components";
 import { previewLink } from "./contracts";
 import { complaints, demoNotices } from "./demo";
 import { ComplaintDetails, ComplaintsPage, Departments, Overview, Verification } from "./operations";
-import { AuditLogs, Citizens, Notifications, SettingsPage } from "./management";
+import { AuditLogs, Notifications, SettingsPage } from "./management";
 import "./admin.css";
 
 const IssueMap = lazy(() => import("./IssueMap"));
@@ -18,10 +18,9 @@ const groups = [
     ["/", "Overview", LayoutDashboard], ["/complaints", "All Complaints", ClipboardList], ["/verification", "Verification Centre", ShieldCheck],
   ] },
   { heading: "Operations", items: [
-    ["/departments", "Departments", Building2], ["/resolution", "Resolution Management", Wrench], ["/map", "Issue Map", MapPin],
+    ["/departments", "Departments", Building2], ["/map", "Issue Map", MapPin],
   ] },
   { heading: "Management", items: [
-    ["/citizens", "Citizen Management", Users], ["/analytics", "Analytics & Reports", ChartNoAxesCombined],
     ["/notifications", "Notifications", Bell], ["/audit-logs", "Audit Logs", History], ["/settings", "Settings", Settings],
   ] },
 ] as const;
@@ -30,19 +29,25 @@ const preferenceKey = "civic-connect.admin-preview.sidebar";
 function readPreference() {
   try { return localStorage.getItem(preferenceKey) === "compact"; } catch { return false; }
 }
-function AdminSidebar({ current, onNavigate, live }: { current: string; onNavigate?: () => void; live?: boolean }) {
-  const navigation = live ? [{ ...groups[0], items: groups[0].items.slice(0, 2) }] : groups;
+export const livePages: Record<string,string> = {
+  "/":"Dashboard", "/complaints":"All Complaints", "/verification":"Verification Centre",
+  "/map":"Issue Map"
+};
+function AdminSidebar({ current, onNavigate, live, user, counts }: { counts?: Record<string,number>; current: string; onNavigate?: () => void; live?: boolean; user?: string }) {
+  const navigation = live ? groups.map(group=>({...group,items:group.items.filter(([route])=>route in livePages)
+    .sort(([a],[b])=>Object.keys(livePages).indexOf(a)-Object.keys(livePages).indexOf(b))})).filter(group=>group.items.length) : groups;
   const link = live ? (path = "/") => "#/admin" + (path === "/" ? "" : path) : previewLink;
   return <>
     <a className="ad-brand" href={link()} onClick={onNavigate} aria-label="Civic Connect Admin Overview">
-      <img src={emblem} alt="" /><span><strong>Civic Connect</strong><small>Admin Workspace</small></span>
+      {live?<Building2 className="live-logo" size={34}/>:<img src={emblem} alt="" />}<span><strong>Civic Connect{live && <em>ADMIN</em>}</strong><small>{live?"Municipal Operations":"Admin Workspace"}</small></span>
     </a>
     <nav className="ad-nav" aria-label="Admin workspace">{navigation.map(group => <div key={group.heading} className="ad-navgroup">
       <p>{group.heading}</p>{group.items.map(([route, label, Icon]) => <a key={route} href={link(route)}
-        title={label} aria-label={label} aria-current={route === current ? "page" : undefined} onClick={onNavigate}>
-        <Icon size={18} aria-hidden="true" /><span>{label}</span>
+        title={label} aria-label={live?livePages[route]:label} aria-current={route === current ? "page" : undefined} onClick={onNavigate}>
+        <Icon size={18} aria-hidden="true" /><span>{live?livePages[route]:label}</span>{counts?.[route]!=null&&<span className="live-count">{counts[route]}</span>}
       </a>)}</div>)}</nav>
-    <div className="ad-sidefoot"><span className="ad-avatar" aria-hidden="true">{live ? "CC" : "DP"}</span><span><strong>{live ? "Admin workspace" : "Design preview"}</strong>
+    <div className="ad-sidefoot"><span className="ad-avatar" aria-hidden="true">{user?user.split(/ +/).slice(0,2).map(word=>word[0]).join("").toUpperCase():live ? "CC" : "DP"}</span><span><strong>{user || (live ? "Admin workspace" : "Design preview")}</strong>
+      {user && <small>Administrator</small>}
       {!live && <a href="#/home" onClick={onNavigate}>Exit preview</a>}</span></div>
   </>;
 }
@@ -94,7 +99,8 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   render() { return this.state.failed ? <ErrorState retry={() => location.reload()} /> : this.props.children; }
 }
 
-export function AdminLayout({ path, active, title, detail, unread = 0, collapsed, onCompact, children, live, actions }: {
+export function AdminLayout({ path, active, title, detail, unread = 0, collapsed, onCompact, children, live, actions, user, toolbar, counts }: { counts?: Record<string,number>;
+  user?: string; toolbar?: ReactNode;
   path: string; active: string; title: string; detail?: string; unread?: number; live?: boolean; actions?: ReactNode;
   collapsed: boolean; onCompact: (value: boolean) => void; children: ReactNode;
 }) {
@@ -110,15 +116,15 @@ export function AdminLayout({ path, active, title, detail, unread = 0, collapsed
   useEffect(() => { main.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [path]);
   return <div className="ad-shell" data-compact={collapsed}>
     <a className="ad-skip" href="#admin-content" onClick={event => { event.preventDefault(); main.current?.focus(); }}>Skip to Admin content</a>
-    {!mobile && <aside className="ad-sidebar"><AdminSidebar current={active} live={live} /></aside>}
+    {!mobile && <aside className="ad-sidebar"><AdminSidebar counts={counts} current={active} live={live} user={user} /></aside>}
     {mobile && drawer && <Modal title="Workspace navigation" drawer onClose={() => setDrawer(false)}>
-      <AdminSidebar current={active} live={live} onNavigate={() => setDrawer(false)} />
+      <AdminSidebar counts={counts} current={active} live={live} user={user} onNavigate={() => setDrawer(false)} />
     </Modal>}
     <div className="ad-workspace">
       {live ? <header className="ad-top">
         <button className="ad-iconbutton" aria-label="Toggle sidebar" aria-expanded={mobile ? drawer : !collapsed}
           onClick={() => mobile ? setDrawer(!drawer) : onCompact(!collapsed)}><Menu size={20} /></button>
-        <AdminBreadcrumbs title={title} />
+        {toolbar ?? <AdminBreadcrumbs title={title} />}
         <div className="ad-topactions">{actions}</div>
       </header> : <AdminHeader current={title} detail={detail} unread={unread} collapsed={mobile ? !drawer : collapsed}
         onToggle={() => mobile ? setDrawer(!drawer) : onCompact(!collapsed)} />}
@@ -149,10 +155,7 @@ export default function AdminPreview({ path }: { path: string }) {
     case "/complaints": page = <ComplaintsPage />; break;
     case "/verification": page = <Verification />; break;
     case "/departments": page = <Departments />; break;
-    case "/resolution": page = <ComplaintsPage resolution />; break;
     case "/map": page = <IssueMap />; break;
-    case "/citizens": page = <Citizens />; break;
-    case "/analytics": page = <Overview analytics />; break;
     case "/notifications": page = <Notifications notices={notices} onRead={(id, read) => setReadOverrides(previous => ({ ...previous, [id]: read }))} />; break;
     case "/audit-logs": page = <AuditLogs />; break;
     case "/settings": page = <SettingsPage compact={collapsed} onChange={setCompact} />; break;
