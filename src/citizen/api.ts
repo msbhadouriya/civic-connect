@@ -1,9 +1,14 @@
 import { getSupabaseClient } from "../lib/supabase";
 
 function apiBase() {
-  const base = new URL(import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:5000/api/v1");
+  const local = ["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname);
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (!local && !configured) {
+    throw new ClientApiError(503, "API_CONFIG", "The website API address is missing. Set VITE_API_BASE_URL and rebuild.");
+  }
+  const base = new URL(configured || "http://127.0.0.1:5000/api/v1");
   if (base.username || base.password || base.search || base.hash ||
-      (base.protocol !== "https:" && !(base.protocol === "http:" && ["127.0.0.1", "localhost"].includes(base.hostname)))) {
+      (base.protocol !== "https:" && !(local && base.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(base.hostname)))) {
     throw new Error("Invalid Civic Connect API URL.");
   }
   return base;

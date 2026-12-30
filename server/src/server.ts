@@ -10,6 +10,9 @@ async function main() {
   const logger = createLogger(config.LOG_LEVEL);
   const evidenceAdapter = loadTrustedEvidence(config);
   const verified = evidenceAdapter ? await evidenceAdapter.verifyBuckets() : false;
+  if (config.NODE_ENV === "production" && process.env.EVIDENCE_STORAGE_ENABLED === "true" && !verified) {
+    throw new Error("Missing or invalid backend settings: private evidence storage or bucket access");
+  }
   if (config.NODE_ENV === "development") {
     if (!verified) console.warn("Private uploads unavailable. Check EVIDENCE_STORAGE_ENABLED, SUPABASE_EVIDENCE_SECRET_KEY and bucket access in server/.env.");
     if (!config.GEMINI_API_KEY || !config.GEMINI_MODEL || !config.AI_ENABLED ||

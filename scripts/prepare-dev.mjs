@@ -8,6 +8,9 @@ if (major !== 24 || minor < 11) {
   process.exit(1);
 }
 
+// Vercel builds the frontend only. Render installs the API from its own lockfile.
+if (process.env.VERCEL === "1") process.exit(0);
+
 const marker = "server/node_modules/.civic-install";
 const fingerprint = createHash("sha256")
   .update(readFileSync("server/package-lock.json"))

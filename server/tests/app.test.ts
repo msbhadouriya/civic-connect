@@ -19,6 +19,24 @@ const config = validateConfig(values);
 const health = "/api/v1/health";
 const ready = "/api/v1/ready";
 
+test("Render binds its assigned port and only allows configured HTTPS origins", async () => {
+  const hosted = { ...values, NODE_ENV: "production", PORT: "10000", HOST: "0.0.0.0",
+    FRONTEND_ORIGINS: "https://civic.example" };
+  const settings = validateConfig(hosted);
+  assert.equal(settings.PORT, 10000);
+  assert.equal(settings.HOST, "0.0.0.0");
+  for (const origin of ["https://*.vercel.app", "http://civic.example", "https://civic.example/path"]) {
+    assert.throws(() => validateConfig({ ...hosted, FRONTEND_ORIGINS: origin }), /FRONTEND_ORIGINS/);
+  }
+  assert.throws(() => validateConfig({ ...hosted, AI_PRODUCTION_AUTOMATIC_ANALYSIS: "true" }),
+    /AI_PRODUCTION_AUTOMATIC_ANALYSIS/);
+  const api = request(createApp(settings));
+  await api.options("/api/v1/ai/analyze-image").set("Origin", hosted.FRONTEND_ORIGINS)
+    .expect("Access-Control-Allow-Origin", hosted.FRONTEND_ORIGINS).expect(204);
+  const denied = await api.get(health).set("Origin", "https://civic.example.invalid");
+  assert.equal(denied.headers["access-control-allow-origin"], undefined);
+});
+
 test("environment validation lists fields only and validates every numeric bound", () => {
   assert.equal(config.PORT, 5000);
   assert.throws(() => validateConfig({}), /SUPABASE_URL.*SUPABASE_PUBLISHABLE_KEY/);

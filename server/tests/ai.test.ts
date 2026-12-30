@@ -90,7 +90,7 @@ test("only authorized, validated, metadata-stripped photos reach the provider", 
   assert.equal(response.body.data.requiresReview, true);
 });
 
-test("approved automatic analysis is available only in local development", async () => {
+test("hosted automatic analysis requires independent approval and ignores local opt-in", async () => {
   const provider: AiProvider = async () => advisory;
   const settings = { AI_LOCAL_AUTOMATIC_ANALYSIS: true, AI_DATA_HANDLING_APPROVED: true };
   const local = app(provider, "active", undefined, true, { ...settings, NODE_ENV: "development" });
@@ -102,6 +102,12 @@ test("approved automatic analysis is available only in local development", async
   assert.equal(state.body.data.automaticAnalysis, true);
   await send(local).expect(200);
   await send(production).expect(400);
+  const hosted = { NODE_ENV: "production" as const, AI_PRODUCTION_AUTOMATIC_ANALYSIS: true };
+  await send(app(provider, "active", undefined, true, hosted)).expect(400);
+  const approved = app(provider, "active", undefined, true, { ...hosted, AI_DATA_HANDLING_APPROVED: true });
+  const status = await approved.get(prefix + "/ai/status").set("Authorization", token).expect(200);
+  assert.equal(status.body.data.automaticAnalysis, true);
+  await send(approved).expect(200);
 });
 
 test("unknown categories, unrelated images and malformed output fail safely", async () => {

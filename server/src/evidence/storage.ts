@@ -135,6 +135,6 @@ export function createTrustedEvidence(config: Pick<Config, "SUPABASE_URL" | "REQ
 }
 
 export function loadTrustedEvidence(config: Config) {
-  const credential = validateEvidenceCredential(readServerEnv());
+  const credential = validateEvidenceCredential(config.NODE_ENV === "production" ? process.env : readServerEnv());
   return credential && config.SUPABASE_URL === linkedOrigin ? createTrustedEvidence(config, credential) : undefined;
 }

@@ -16,7 +16,7 @@ function origin(value: string): boolean {
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  HOST: z.enum(["127.0.0.1", "::1", "localhost"]).default("127.0.0.1"),
+  HOST: z.enum(["127.0.0.1", "::1", "localhost", "0.0.0.0"]).default("127.0.0.1"),
   PORT: integer(1, 65535).prefault("5000"),
   API_PREFIX: z.string().regex(/^\/api\/v[1-9][0-9]*$/).default("/api/v1"),
   FRONTEND_ORIGINS: z.string().transform(raw => [...new Set(raw.split(",").map(item => item.trim()))])
@@ -41,13 +41,20 @@ const schema = z.object({
   SHUTDOWN_TIMEOUT_MS: integer(100, 120000).prefault("10000"),
   AI_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   AI_LOCAL_AUTOMATIC_ANALYSIS: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  AI_PRODUCTION_AUTOMATIC_ANALYSIS: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   AI_DATA_HANDLING_APPROVED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   AI_LIVE_TEST_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   GEMINI_API_KEY: z.string().trim().default(""),
   GEMINI_MODEL: z.string().regex(/^gemini-[a-z0-9.-]+$/).or(z.literal("")).default(""),
   AI_REQUEST_TIMEOUT_MS: integer(100, 20000).prefault("20000"),
   AI_MAX_OUTPUT_TOKENS: integer(256, 2048).prefault("2048"),
-}).refine(env => env.READINESS_TIMEOUT_MS <= env.REQUEST_TIMEOUT_MS, { path: ["READINESS_TIMEOUT_MS"] });
+}).refine(env => env.READINESS_TIMEOUT_MS <= env.REQUEST_TIMEOUT_MS, { path: ["READINESS_TIMEOUT_MS"] })
+  .refine(env => env.HOST !== "0.0.0.0" || env.NODE_ENV === "production", { path: ["HOST"] })
+  .refine(env => env.NODE_ENV !== "production" || env.FRONTEND_ORIGINS.every(value =>
+    value.startsWith("https://") && !value.includes("*")), { path: ["FRONTEND_ORIGINS"] })
+  .refine(env => env.NODE_ENV !== "production" || !env.AI_PRODUCTION_AUTOMATIC_ANALYSIS ||
+    Boolean(env.AI_ENABLED && env.AI_DATA_HANDLING_APPROVED && env.GEMINI_API_KEY && env.GEMINI_MODEL),
+    { path: ["AI_PRODUCTION_AUTOMATIC_ANALYSIS"] });
 
 export type Config = z.output<typeof schema>;
 
@@ -70,7 +77,7 @@ export function readServerEnv(): NodeJS.ProcessEnv {
 
 export function loadConfig(): Config {
   const serverRoot = new URL("../../", import.meta.url);
-  const local = readServerEnv();
+  const local = process.env.NODE_ENV === "production" ? {} : readServerEnv();
   // Explicit backend settings win. Import only the two public values for local development.
   const values = { ...local, ...process.env };
   if ((values.NODE_ENV ?? "development") === "development") {

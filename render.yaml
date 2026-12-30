@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: civic-connect-backend
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24.19.0"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: "0.0.0.0"
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        value: https://kvkucyelmhucimsklnrl.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: EVIDENCE_STORAGE_ENABLED
+        value: "true"
+      - key: SUPABASE_EVIDENCE_SECRET_KEY
+        sync: false
+      - key: AI_ENABLED
+        value: "true"
+      - key: AI_DATA_HANDLING_APPROVED
+        sync: false
+      - key: AI_PRODUCTION_AUTOMATIC_ANALYSIS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false

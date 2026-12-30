@@ -19,8 +19,10 @@ export function aiRoutes(config: Config, logger: Logger, auth?: AuthDependencies
   const router = Router();
   const verify = authenticate(config, logger, auth);
   const service = aiService(config, provider ?? geminiProvider(config));
-  const automaticAnalysis = config.NODE_ENV === "development" && config.AI_LOCAL_AUTOMATIC_ANALYSIS &&
-    config.AI_DATA_HANDLING_APPROVED;
+  const automaticAnalysis = config.AI_ENABLED && config.AI_DATA_HANDLING_APPROVED && (
+    (config.NODE_ENV === "development" && config.AI_LOCAL_AUTOMATIC_ANALYSIS) ||
+    (config.NODE_ENV === "production" && config.AI_PRODUCTION_AUTOMATIC_ANALYSIS)
+  );
   const inFlight = new Set<string>();
   const duplicateLimit = rateLimit({
     windowMs: 60_000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false,
